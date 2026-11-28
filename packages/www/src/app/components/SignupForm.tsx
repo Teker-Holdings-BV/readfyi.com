@@ -26,6 +26,12 @@ const getMetaClickIds = () => {
   };
 };
 
+/** Stored with the subscriber on their first signup. */
+const getClientLocale = () => ({
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  language: navigator.language,
+});
+
 interface SignupFormProps {
   newsletter?: NewsletterEnum;
   /** Overrides the newsletter name in the header (role landing pages). */
@@ -59,7 +65,11 @@ const SignupForm: React.FC<SignupFormProps> = ({ newsletter, title }) => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ...data, ...getMetaClickIds() }),
+        body: JSON.stringify({
+          ...data,
+          ...getMetaClickIds(),
+          ...getClientLocale(),
+        }),
       }
     );
 

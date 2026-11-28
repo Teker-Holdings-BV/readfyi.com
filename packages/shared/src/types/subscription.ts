@@ -12,7 +12,13 @@ export interface MetaClickIds {
   fbp?: string;
 }
 
-export interface CreateSubscriptionsRequest extends MetaClickIds {
+/** The signup browser's IANA timezone and BCP 47 language tag. */
+export interface ClientLocale {
+  timezone?: string;
+  language?: string;
+}
+
+export interface CreateSubscriptionsRequest extends MetaClickIds, ClientLocale {
   email: string;
   newsletters: NewsletterEnum[];
 }

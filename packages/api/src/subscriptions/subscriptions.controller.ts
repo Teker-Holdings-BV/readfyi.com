@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   CreateSubscriptionsRequest,
+  SubscriberProps,
   UpdateSubscriptionsRequest,
 } from '@readfyi/shared';
 import { SubscriptionsService } from './subscriptions.service';
@@ -18,6 +19,10 @@ import { NewsletterEnum } from '@readfyi/shared';
 import { EmailService } from 'src/email/email.service';
 import { normalizeEmail } from 'src/email/normalize-email';
 import { validate as isUuid } from 'uuid';
+import {
+  parseLanguage,
+  parseTimezone,
+} from 'src/subscribers/client-locale';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -72,12 +77,22 @@ export class SubscriptionsController {
 
     const subscriber = await this.subscribersService.findOneOrCreate(email);
 
+    const updates: Partial<SubscriberProps> = {};
+
     // Kept until the double opt-in, where Subscribe is tracked.
     if (!subscriber.verifiedAt && (body.fbc || body.fbp)) {
-      await this.subscribersService.updateOne(subscriber.uuid, {
-        fbc: body.fbc,
-        fbp: body.fbp,
-      });
+      updates.fbc = body.fbc;
+      updates.fbp = body.fbp;
+    }
+
+    // Set on the first signup only; later signups don't overwrite them.
+    const timezone = parseTimezone(body.timezone);
+    if (timezone && !subscriber.timezone) updates.timezone = timezone;
+    const language = parseLanguage(body.language);
+    if (language && !subscriber.language) updates.language = language;
+
+    if (Object.keys(updates).length > 0) {
+      await this.subscribersService.updateOne(subscriber.uuid, updates);
     }
 
     for (const newsletter of body.newsletters) {

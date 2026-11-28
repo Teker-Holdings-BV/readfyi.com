@@ -20,6 +20,14 @@ export class SubscribersEntity extends BaseEntity implements SubscriberProps {
   @Column({ type: 'varchar', nullable: true })
   fbp?: string;
 
+  // IANA timezone name, e.g. "Europe/Istanbul".
+  @Column({ type: 'varchar', nullable: true })
+  timezone?: string;
+
+  // BCP 47 language tag, e.g. "en" or "tr-TR".
+  @Column({ type: 'varchar', nullable: true })
+  language?: string;
+
   @OneToMany(
     () => SubscriptionsEntity,
     (subscription) => subscription.subscriber,

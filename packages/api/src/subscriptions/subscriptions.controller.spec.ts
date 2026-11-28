@@ -69,6 +69,49 @@ describe('SubscriptionsController.subscribe', () => {
     expect(updateOne).not.toHaveBeenCalled();
   });
 
+  it('stores the timezone and language on the first signup', async () => {
+    await controller.subscribe({
+      email: 'reader@gmail.com',
+      newsletters: [NewsletterEnum.Marketer],
+      timezone: 'Europe/Istanbul',
+      language: 'tr-tr',
+    });
+
+    expect(updateOne).toHaveBeenCalledWith('sub-1', {
+      timezone: 'Europe/Istanbul',
+      language: 'tr-TR',
+    });
+  });
+
+  it('keeps the timezone and language of existing subscribers', async () => {
+    findOneOrCreate.mockResolvedValue({
+      uuid: 'sub-1',
+      verifiedAt: new Date(),
+      timezone: 'Europe/Amsterdam',
+      language: 'nl-NL',
+    });
+
+    await controller.subscribe({
+      email: 'reader@gmail.com',
+      newsletters: [NewsletterEnum.Marketer],
+      timezone: 'Europe/Istanbul',
+      language: 'tr-TR',
+    });
+
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it('ignores an invalid timezone and language', async () => {
+    await controller.subscribe({
+      email: 'reader@gmail.com',
+      newsletters: [NewsletterEnum.Marketer],
+      timezone: 'Not/AZone',
+      language: '!!',
+    });
+
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid addresses before creating a subscriber', async () => {
     isValid.mockResolvedValue(false);
 

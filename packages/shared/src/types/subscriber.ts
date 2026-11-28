@@ -5,4 +5,6 @@ export interface SubscriberProps extends BaseEntityProps {
 	verifiedAt?: Date
 	fbc?: string
 	fbp?: string
+	timezone?: string
+	language?: string
 }
