@@ -235,7 +235,7 @@ const SignupForm: React.FC<SignupFormProps> = ({ newsletter, title }) => {
         </>
       ) : (
         <>
-          <h1>You&apos;re almost there...</h1>
+          <h1>Check your email!</h1>
           <p>We've emailed you a link to confirm your subscription.</p>
           <br />
           <ol>

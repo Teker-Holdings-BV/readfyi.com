@@ -40,7 +40,7 @@ export class SubscriptionsService {
       .innerJoin('subscription.subscriber', 'subscriber')
       .select(['subscription.uuid', 'subscriber.uuid', 'subscriber.email'])
       .where('subscription.newsletter = :newsletter', { newsletter })
-      // .andWhere('subscriber.verifiedAt IS NOT NULL')
+      .andWhere('subscriber.verifiedAt IS NOT NULL')
       .andWhere('subscriber.deletedAt IS NULL')
       .orderBy('subscriber.createdAt', 'ASC')
       .getMany();
