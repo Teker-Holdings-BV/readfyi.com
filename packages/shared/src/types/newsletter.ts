@@ -22,13 +22,10 @@ export interface NewsletterAvatar {
   label: string;
   /** One-sentence description of the reader. */
   summary: string;
-  /** Typical job titles / roles. */
-  roles: readonly string[];
   /** Seniority and years of experience. */
   seniority: string;
   demographics: {
     ageRange: string;
-    geography: string;
     /** Personal income band, when the reader is an employee. */
     incomeRange?: string;
     /** Employer or own-company size (revenue / headcount), when applicable. */
@@ -70,23 +67,10 @@ export const NEWSLETTER_AVATARS: Record<NewsletterEnum, NewsletterAvatar> = {
     label: "AI-curious professional",
     summary:
       "A non-technical, mid-level knowledge worker who wants to use AI to do their job faster and better, and fears falling behind colleagues who already do.",
-    roles: [
-      "Project or program manager",
-      "Operations manager or specialist",
-      "Business analyst (spreadsheets and dashboards, no coding)",
-      "HR or People partner, recruiter",
-      "Account manager, sales rep or customer success manager",
-      "Management or strategy consultant",
-      "Finance or accounting professional",
-      "Executive assistant or office manager",
-      "Trainer or L&D specialist",
-    ],
     seniority:
       "Mid-level: 3-8 years of professional experience, an individual contributor or first-time team lead.",
     demographics: {
       ageRange: "26-40",
-      geography:
-        "Global, English-speaking: US, UK, Canada, Australia, Ireland and New Zealand, plus English-fluent professionals in Europe, India and elsewhere.",
       incomeRange: "USD 50k-120k per year (or local equivalent)",
       companySize: "Employed at organizations of 50-5,000 people",
     },
@@ -173,20 +157,10 @@ export const NEWSLETTER_AVATARS: Record<NewsletterEnum, NewsletterAvatar> = {
     label: "Early-revenue operator",
     summary:
       "A bootstrapped or indie founder of an online business who has first paying customers and is turning it into a stable, profitable company.",
-    roles: [
-      "Bootstrapped SaaS founder",
-      "Indie hacker or solo founder",
-      "E-commerce or DTC brand owner (Shopify, Amazon)",
-      "Info-product creator selling courses, templates, communities or paid newsletters",
-      "Agency or productized-service owner",
-      "Co-founder or CEO of a small online business",
-    ],
     seniority:
       "Owner-operator past first revenue, typically 1-5 years into the current business and still hands-on in product, sales and operations.",
     demographics: {
       ageRange: "25-45",
-      geography:
-        "Global, English-speaking: US, UK, Canada, Australia, Ireland and New Zealand, plus English-fluent professionals in Europe, India and elsewhere.",
       companySize: "$0-1M annual revenue (ARR), 1-10 people including contractors",
     },
     goals: [
@@ -277,23 +251,10 @@ export const NEWSLETTER_AVATARS: Record<NewsletterEnum, NewsletterAvatar> = {
     label: "Generalist digital marketer",
     summary:
       "A mid-level digital marketer who runs several channels at once (content, SEO, social, email, paid ads, analytics) and must keep up with platform changes while proving results.",
-    roles: [
-      "Digital marketing manager or specialist",
-      "Marketing generalist or 'team of one' marketer",
-      "Content marketing manager",
-      "Growth marketer",
-      "SEO or SEM specialist",
-      "Social media manager",
-      "Email or lifecycle marketer",
-      "Marketing coordinator",
-      "Freelance or agency marketer",
-    ],
     seniority:
       "Mid-level: 3-8 years of experience, from specialist to manager, often owning several channels with a small team or none.",
     demographics: {
       ageRange: "25-38",
-      geography:
-        "Global, English-speaking: US, UK, Canada, Australia, Ireland and New Zealand, plus English-fluent professionals in Europe, India and elsewhere.",
       incomeRange: "USD 45k-110k per year (or local equivalent; freelancers comparable)",
       companySize: "In-house at companies of 10-1,000 people, or at agencies serving them",
     },
