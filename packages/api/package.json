@@ -18,6 +18,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "scrape:items": "ts-node src/scripts/scrape-items.ts",
+    "pipeline:scrape": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts scrape",
     "migration:run": "npx typeorm migration:run -d ./dist/typeorm.config.js",
     "migration:run:dev": "node ./src/db/migrations/run-migrations.ts",
     "migration:generate": "npx typeorm migration:generate -d ./dist/typeorm.config.js ./src/db/migrations/migration",
