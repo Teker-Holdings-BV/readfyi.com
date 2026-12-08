@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NewsletterEnum } from '@readfyi/shared';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
-import { Article } from 'src/sources/article-picker';
+import { RankedArticle } from 'src/sources/article-ranking';
 import { ArticlesService } from 'src/sources/articles.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { NewsletterSenderService } from './newsletter-sender.service';
@@ -21,11 +21,11 @@ const recipientsByNewsletter: Record<
   ],
 };
 
-const article = (n: number, title = `Article ${n}`): Article => ({
-  source: 'Source',
+type EmailArticle = Pick<RankedArticle, 'url' | 'title'>;
+
+const article = (n: number, title = `Article ${n}`): EmailArticle => ({
   title,
   url: `https://example.com/${n}`,
-  paywall: 'none',
 });
 
 const articles = Array.from({ length: 10 }, (_, i) => article(i + 1));
@@ -40,7 +40,8 @@ describe('NewsletterSenderService', () => {
   const originalEnv = process.env.NODE_ENV;
   let send: jest.Mock;
   let findActiveRecipients: jest.Mock;
-  let pickForNewsletter: jest.Mock;
+  let findTopForNewsletter: jest.Mock;
+  let logError: jest.SpyInstance;
   let config: Record<string, string | undefined>;
   let service: NewsletterSenderService;
 
@@ -50,19 +51,21 @@ describe('NewsletterSenderService', () => {
     process.env.NODE_ENV = 'production';
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
 
     config = { ...baseConfig };
     send = jest.fn().mockResolvedValue({ messageId: 'id' });
     findActiveRecipients = jest.fn((n: NewsletterEnum) =>
       Promise.resolve(recipientsByNewsletter[n]),
     );
-    pickForNewsletter = jest.fn().mockResolvedValue(articles);
+    findTopForNewsletter = jest.fn().mockResolvedValue(articles);
     service = new NewsletterSenderService(
       { get: (key: string) => config[key] } as unknown as ConfigService,
       { findActiveRecipients } as unknown as SubscriptionsService,
       { send } as unknown as EmailService,
-      { pickForNewsletter } as unknown as ArticlesService,
+      { findTopForNewsletter } as unknown as ArticlesService,
     );
   });
 
@@ -136,11 +139,11 @@ describe('NewsletterSenderService', () => {
     ]);
   });
 
-  it("picks each newsletter's articles from its own sources", async () => {
+  it("takes each newsletter's top 10 ranked articles", async () => {
     await service.sendNewsletters();
 
     for (const newsletter of Object.values(NewsletterEnum)) {
-      expect(pickForNewsletter).toHaveBeenCalledWith(newsletter, 10);
+      expect(findTopForNewsletter).toHaveBeenCalledWith(newsletter, 10);
     }
   });
 
@@ -157,9 +160,12 @@ describe('NewsletterSenderService', () => {
     await service.sendNewsletters();
     const email = sentEmails()[0];
 
-    expect(pickForNewsletter).toHaveBeenCalledWith(NewsletterEnum.Marketer, 10);
+    expect(findTopForNewsletter).toHaveBeenCalledWith(
+      NewsletterEnum.Marketer,
+      10,
+    );
     expect(email.htmlBody).toMatch(
-      /^<p>These are worth your read today:<\/p><ol>(<li><a href="[^"]+">[^<]+<\/a><\/li>){10}<\/ol><p>Best,<br>Halil from FYI<\/p>/,
+      /^<p>These are worth your read today:<\/p><ol>(<li><a href="[^"]+">[^<]+<\/a><\/li>){10}<\/ol><p>Halil from FYI<\/p>/,
     );
     expect(email.htmlBody).toContain(
       '<li><a href="https://example.com/1">Article 1</a></li>',
@@ -168,14 +174,14 @@ describe('NewsletterSenderService', () => {
       /^These are worth your read today:\n\n1\. Article 1\n {3}https:\/\/example\.com\/1\n/,
     );
     expect(email.plainTextContent).toContain(
-      '10. Article 10\n   https://example.com/10\n\nBest,\nHalil from FYI\n',
+      '10. Article 10\n   https://example.com/10\n\nHalil from FYI\n',
     );
   });
 
-  it('picks the articles once per newsletter, so every recipient gets the same issue', async () => {
+  it('ranks the articles once per newsletter, so every recipient gets the same issue', async () => {
     await service.sendNewsletters();
 
-    expect(pickForNewsletter).toHaveBeenCalledTimes(3);
+    expect(findTopForNewsletter).toHaveBeenCalledTimes(3);
     const [first, second] = sentEmails().filter(
       (e) => e.fromName === 'FYI: Marketer',
     );
@@ -185,7 +191,7 @@ describe('NewsletterSenderService', () => {
   });
 
   it('escapes HTML in article titles and URLs', async () => {
-    pickForNewsletter.mockResolvedValue([
+    findTopForNewsletter.mockResolvedValue([
       {
         ...article(1, 'Ads & <script>alert(1)</script>'),
         url: 'https://example.com/?a=1&b="x"',
@@ -200,11 +206,16 @@ describe('NewsletterSenderService', () => {
     expect(htmlBody).not.toContain('<script>');
   });
 
-  it('does not send when no articles could be found', async () => {
-    pickForNewsletter.mockResolvedValue([]);
+  it('does not send when no scored articles could be found', async () => {
+    findTopForNewsletter.mockResolvedValue([]);
     const summaries = await service.sendNewsletters();
 
     expect(send).not.toHaveBeenCalled();
+    for (const newsletter of Object.values(NewsletterEnum)) {
+      expect(logError).toHaveBeenCalledWith(
+        expect.stringContaining(`"${newsletter}"`),
+      );
+    }
     expect(summaries.map((s) => [s.recipients, s.sent])).toEqual([
       [1, 0],
       [1, 0],
@@ -213,7 +224,7 @@ describe('NewsletterSenderService', () => {
   });
 
   it('still sends the other newsletters when one has no articles', async () => {
-    pickForNewsletter.mockImplementation((n: NewsletterEnum) =>
+    findTopForNewsletter.mockImplementation((n: NewsletterEnum) =>
       Promise.resolve(n === NewsletterEnum.AI ? [] : articles),
     );
     await service.sendNewsletters();
@@ -225,11 +236,11 @@ describe('NewsletterSenderService', () => {
     ]);
   });
 
-  it('does not scrape when there are no subscribers', async () => {
+  it('does not look up articles when there are no subscribers', async () => {
     findActiveRecipients.mockResolvedValue([]);
     await service.sendNewsletters();
 
-    expect(pickForNewsletter).not.toHaveBeenCalled();
+    expect(findTopForNewsletter).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
