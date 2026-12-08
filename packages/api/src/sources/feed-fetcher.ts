@@ -116,7 +116,8 @@ export async function fetchFeed(
         // Some feeds give the author as an object (e.g. Atom <author><name>),
         // so only use it when it is plain text.
         author: typeof item.creator === 'string' ? item.creator : undefined,
-        title: item.title!.replace(/\s+/g, ' ').trim(),
+        // Some feeds double-encode entities in titles (e.g. &#x27;).
+        title: decodeEntities(item.title!).replace(/\s+/g, ' ').trim(),
         url: item.link!,
         publishedAt: parsed && !isNaN(parsed.getTime()) ? parsed : undefined,
         content,
