@@ -396,7 +396,7 @@ const HeatMap: React.FC<{
         <span>Drag to move · pinch, double-click or Ctrl/⌘ + scroll to zoom</span>
       </figcaption>
 
-      <ol
+      {/* <ol
         className={styles.top}
         aria-label="Share of readers with a known timezone, top places"
       >
@@ -414,7 +414,7 @@ const HeatMap: React.FC<{
             </span>
           </li>
         ))}
-      </ol>
+      </ol> */}
       {unplaced > 0 && (
         <p className={styles.note}>
           {numberFormat.format(unplaced)} of{" "}
