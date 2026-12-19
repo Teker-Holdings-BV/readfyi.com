@@ -7,6 +7,8 @@ import {
   issueDateFor,
   markdownLinkUrl,
   renderIssueHtml,
+  readTimeMinutes,
+  READ_TIME_CHARS_PER_MINUTE,
   renderIssuePlainText,
 } from './issue-content';
 
@@ -235,6 +237,37 @@ describe('issue-content', () => {
         'href="javascript',
       );
       expect(renderIssueHtml('![a](https://x/y.png)')).not.toContain('<img');
+    });
+  });
+
+  describe('read time', () => {
+    it('is contentCharsLength / 1400, rounded, at least 1 minute', () => {
+      expect(READ_TIME_CHARS_PER_MINUTE).toBe(1400);
+      expect(readTimeMinutes(0)).toBe(1);
+      expect(readTimeMinutes(267)).toBe(1);
+      expect(readTimeMinutes(2099)).toBe(1);
+      expect(readTimeMinutes(2100)).toBe(2);
+      expect(readTimeMinutes(12134)).toBe(9);
+    });
+
+    it('follows each title in the markdown, HTML and plain text', () => {
+      const markdown = buildIssueMarkdown([
+        {
+          title: 'Article 1',
+          url: 'https://example.com/1',
+          summary: 'Sum 1',
+          contentCharsLength: 4300,
+        },
+      ]);
+      expect(markdown.split('\n')[0]).toBe(
+        '**[Article 1](https://example.com/1) \\(3 min\\)**\\',
+      );
+      expect(renderIssueHtml(markdown)).toContain(
+        '<strong><a href="https://example.com/1">Article 1</a> (3 min)</strong>',
+      );
+      expect(renderIssuePlainText(markdown)).toMatch(
+        /^Article 1 \(3 min\)\nhttps:\/\/example\.com\/1\nSum 1/,
+      );
     });
   });
 });

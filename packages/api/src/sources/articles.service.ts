@@ -24,6 +24,7 @@ interface CandidateRow {
   value: number;
   clickAppeal: number | string | null;
   content: string | null;
+  contentCharsLength: number | string;
   publishedAt: Date | null;
   scrapedAt: Date;
 }
@@ -72,6 +73,7 @@ export class ArticlesService {
         `LEFT(article.content, ${SCORING_CONTENT_MAX_CHARS + 1})`,
         'content',
       )
+      .addSelect('article.contentCharsLength', 'contentCharsLength')
       .addSelect('article.publishedAt', 'publishedAt')
       .addSelect('article.scrapedAt', 'scrapedAt')
       .where('score.newsletter = :newsletter', { newsletter })
@@ -84,6 +86,7 @@ export class ArticlesService {
       value: Number(row.value),
       clickAppeal: row.clickAppeal === null ? null : Number(row.clickAppeal),
       content: row.content ?? '',
+      contentCharsLength: Number(row.contentCharsLength),
     }));
     const top = rankArticles(candidates, now).slice(0, count);
     this.logger.log(

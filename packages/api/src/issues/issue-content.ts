@@ -56,21 +56,42 @@ export const escapeMarkdownSummary = (text: string): string =>
     .trim()
     .replace(/[!-/:-@[-`{-~]/g, (char) => `\\${char}`);
 
+/** Reading speed used for the "(X min)" read time after each title. */
+export const READ_TIME_CHARS_PER_MINUTE = 1400;
+
 /**
- * The issue body: per article, in rank order, a bold linked title and (when
+ * Read time in whole minutes: contentCharsLength / READ_TIME_CHARS_PER_MINUTE,
+ * rounded to the nearest minute, and at least 1 so a short excerpt never
+ * shows "(0 min)".
+ */
+export const readTimeMinutes = (contentCharsLength: number): number =>
+  Math.max(1, Math.round(contentCharsLength / READ_TIME_CHARS_PER_MINUTE));
+
+/**
+ * The issue body: per article, in rank order, a bold linked title (followed by
+ * the read time, e.g. "(3 min)", when contentCharsLength is known) and (when
  * there is a summary) the summary on the next line, a blank line between
  * articles, then the sign-off. No intro, no list, no trailing newline. The
  * trailing backslash is a CommonMark hard break, so the title sits on its own
  * line inside the same paragraph.
  */
 export const buildIssueMarkdown = (
-  articles: { title: string; url: string; summary?: string }[],
+  articles: {
+    title: string;
+    url: string;
+    summary?: string;
+    contentCharsLength?: number;
+  }[],
 ): string => {
   const blocks = articles.map((article) => {
     const url = markdownLinkUrl(article.url);
     const text =
       escapeMarkdownText(article.title) || escapeMarkdownText(article.url);
-    const titleLine = `**[${text}](${url})**`;
+    const readTime =
+      article.contentCharsLength === undefined
+        ? ''
+        : ` \\(${readTimeMinutes(article.contentCharsLength)} min\\)`;
+    const titleLine = `**[${text}](${url})${readTime}**`;
     const summary = escapeMarkdownSummary(article.summary ?? '');
     return summary ? `${titleLine}\\\n${summary}` : titleLine;
   });
