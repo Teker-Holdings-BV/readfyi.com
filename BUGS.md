@@ -1,0 +1,1 @@
+- subscriptions does not seem to be unique by composite key (subscriberUuid, newsletter)

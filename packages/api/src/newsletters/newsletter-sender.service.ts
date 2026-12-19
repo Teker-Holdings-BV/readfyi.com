@@ -8,19 +8,23 @@ import {
   NewsletterEnum,
 } from '@readfyi/shared';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
-import { Article } from 'src/sources/article-picker';
+import { PIPELINE_TIME_ZONE, SEND_CRON } from 'src/common/schedule';
+import { RankedArticle } from 'src/sources/article-ranking';
 import { ArticlesService } from 'src/sources/articles.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 /**
- * When the newsletter is sent, in NEWSLETTER_TIME_ZONE.
- * Daily at 12:00.
+ * When the newsletter is sent, in NEWSLETTER_TIME_ZONE. This is the Send job;
+ * see common/schedule.ts for the Prepare job that runs before it.
  */
-export const NEWSLETTER_CRON = '0 12 * * *';
-export const NEWSLETTER_TIME_ZONE = 'Europe/Amsterdam';
+export const NEWSLETTER_CRON = SEND_CRON;
+export const NEWSLETTER_TIME_ZONE = PIPELINE_TIME_ZONE;
 
 /** Number of articles in each newsletter issue. */
 export const ARTICLES_PER_ISSUE = 10;
+
+/** What an email needs from an article. */
+type EmailArticle = Pick<RankedArticle, 'url' | 'title'>;
 
 const INTRO = 'These are worth your read today:';
 const SIGN_OFF = 'Halil from FYI';
@@ -135,14 +139,14 @@ export class NewsletterSenderService {
       return summary;
     }
 
-    // Picked once per run, so every recipient gets the same issue.
-    const articles = await this.articlesService.pickForNewsletter(
+    // Ranked once per run, so every recipient gets the same issue.
+    const articles = await this.articlesService.findTopForNewsletter(
       newsletter,
       ARTICLES_PER_ISSUE,
     );
     if (articles.length === 0) {
       this.logger.error(
-        `No articles found for "${newsletter}"; not sending this newsletter.`,
+        `No scored articles from the last 48 hours found for "${newsletter}"; not sending this newsletter.`,
       );
       return summary;
     }
@@ -192,7 +196,7 @@ export class NewsletterSenderService {
   private buildEmail(
     newsletter: NewsletterEnum,
     subject: string,
-    articles: Article[],
+    articles: EmailArticle[],
     recipient: { subscriberUuid: string; email: string },
     apiHost: string,
     wwwHost: string,

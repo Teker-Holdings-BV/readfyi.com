@@ -1,0 +1,173 @@
+name,feedUrl,homepageUrl,paywall,cadence,enabled
+Simon Willison,https://simonwillison.net/atom/everything/,https://simonwillison.net,none,daily,true
+Sean Goedecke,https://www.seangoedecke.com/rss.xml,https://www.seangoedecke.com,none,weekly,true
+Eugene Yan,https://eugeneyan.com/rss/,https://eugeneyan.com,none,monthly,true
+Hamel Husain,https://hamel.dev/index.xml,https://hamel.dev,none,irregular,true
+Andrej Karpathy,https://karpathy.bearblog.dev/feed/,https://karpathy.bearblog.dev,none,monthly,true
+Philipp Schmid,https://www.philschmid.de/rss,https://www.philschmid.de,none,monthly,true
+Sebastian Raschka,https://sebastianraschka.com/rss_feed.xml,https://sebastianraschka.com,none,weekly,true
+Drew Breunig,https://www.dbreunig.com/feed.xml,https://www.dbreunig.com,none,monthly,true
+Max Woolf,https://minimaxir.com/index.xml,https://minimaxir.com,none,monthly,true
+Vicki Boykis,https://vickiboykis.com/index.xml,https://vickiboykis.com,none,monthly,true
+Geoffrey Huntley,https://ghuntley.com/rss/,https://ghuntley.com,none,monthly,true
+Armin Ronacher,https://lucumr.pocoo.org/feed.atom,https://lucumr.pocoo.org,none,monthly,true
+Thorsten Ball,https://registerspill.thorstenball.com/feed,https://registerspill.thorstenball.com,none,weekly,true
+Addy Osmani,https://addyo.substack.com/feed,https://addyo.substack.com,none,irregular,true
+Martin Fowler,https://martinfowler.com/feed.atom,https://martinfowler.com,none,weekly,true
+Will Larson,https://lethain.com/feeds.xml,https://lethain.com,none,monthly,true
+Ethan Mollick,https://www.oneusefulthing.org/feed,https://www.oneusefulthing.org,none,monthly,true
+fast.ai,https://www.fast.ai/index.xml,https://www.fast.ai,none,monthly,true
+Deep (Learning) Focus,https://cameronrwolfe.substack.com/feed,https://cameronrwolfe.substack.com,none,monthly,true
+Exploring Language Models,https://newsletter.maartengrootendorst.com/feed,https://newsletter.maartengrootendorst.com,none,monthly,true
+Language Models & Co.,https://newsletter.languagemodels.co/feed,https://newsletter.languagemodels.co,none,monthly,true
+AI Newsletter,https://nlp.elvissaravia.com/feed,https://nlp.elvissaravia.com,none,weekly,true
+SwirlAI Newsletter,https://www.newsletter.swirlai.com/feed,https://www.newsletter.swirlai.com,none,monthly,true
+The AI Engineer,https://newsletter.aiengineer.co/feed,https://newsletter.aiengineer.co,none,monthly,true
+Daily Dose of Data Science,https://blog.dailydoseofds.com/feed,https://blog.dailydoseofds.com,none,daily,true
+Gradient Flow,https://www.gradientflow.com/feed/,https://gradientflow.com,none,weekly,true
+OpenAI News,https://openai.com/news/rss.xml,https://openai.com/news,none,daily,true
+Anthropic News,https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml,https://www.anthropic.com/news,none,weekly,true
+Anthropic Engineering,https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml,https://www.anthropic.com/engineering,none,monthly,true
+Google DeepMind,https://deepmind.google/blog/rss.xml,https://deepmind.google/blog,none,weekly,true
+Google Developers: AI tools,https://blog.google/innovation-and-ai/technology/developers-tools/rss/,https://blog.google/innovation-and-ai/technology/developers-tools/,none,weekly,true
+Google Cloud AI & ML,https://cloudblog.withgoogle.com/products/ai-machine-learning/rss/,https://cloud.google.com/blog/products/ai-machine-learning,none,daily,true
+Mistral AI,https://mistral.ai/news/rss,https://mistral.ai/news,none,monthly,true
+Hugging Face Blog,https://huggingface.co/blog/feed.xml,https://huggingface.co/blog,none,daily,true
+Microsoft Foundry Blog,https://devblogs.microsoft.com/foundry/feed/,https://devblogs.microsoft.com/foundry,none,daily,true
+AWS Machine Learning Blog,https://aws.amazon.com/blogs/machine-learning/feed/,https://aws.amazon.com/blogs/machine-learning,none,daily,true
+NVIDIA Technical Blog,https://developer.nvidia.com/blog/feed,https://developer.nvidia.com/blog,none,daily,true
+Meta Engineering: ML Applications,https://engineering.fb.com/category/ml-applications/feed/,https://engineering.fb.com/category/ml-applications/,none,weekly,true
+Together AI Blog,https://www.together.ai/blog/rss.xml,https://www.together.ai/blog,none,daily,true
+Modal Blog,https://modal.com/blog/atom.xml,https://modal.com/blog,none,weekly,true
+vLLM Blog,https://vllm.ai/blog/rss.xml,https://vllm.ai/blog,none,weekly,true
+PyTorch Blog,https://pytorch.org/blog/feed/,https://pytorch.org/blog,none,weekly,true
+Ollama Blog,https://ollama.com/blog/rss.xml,https://ollama.com/blog,none,monthly,true
+OpenRouter Blog,https://openrouter.ai/blog/feed.xml,https://openrouter.ai/blog,none,daily,true
+Anyscale Blog,https://www.anyscale.com/rss.xml,https://www.anyscale.com/blog,none,weekly,true
+Modular Blog,https://www.modular.com/blog/rss.xml,https://www.modular.com/blog,none,weekly,true
+Cloudflare Blog: AI,https://blog.cloudflare.com/tag/ai/rss/,https://blog.cloudflare.com/tag/ai/,none,weekly,true
+LangChain Blog,https://www.langchain.com/blog/rss.xml,https://www.langchain.com/blog,none,daily,true
+Pydantic Blog,https://pydantic.dev/feed.xml,https://pydantic.dev/articles,none,weekly,true
+Arize AI Blog,https://arize.com/feed/,https://arize.com/blog,none,weekly,true
+Kilo Blog,https://blog.kilo.ai/feed,https://blog.kilo.ai,none,daily,true
+Cline Blog,https://cline.ghost.io/rss/,https://cline.bot/blog,none,monthly,true
+Amp News,https://ampcode.com/news.rss,https://ampcode.com/news,none,weekly,true
+GitHub Blog: AI & ML,https://github.blog/ai-and-ml/feed/,https://github.blog/ai-and-ml/,none,monthly,true
+JetBrains AI Blog,https://blog.jetbrains.com/ai/feed/,https://blog.jetbrains.com/ai/,none,weekly,true
+Pinecone Blog,https://www.pinecone.io/rss/,https://www.pinecone.io/blog,none,weekly,true
+Weaviate Blog,https://weaviate.io/blog/rss.xml,https://weaviate.io/blog,none,weekly,true
+Qdrant Blog,https://qdrant.tech/blog/index.xml,https://qdrant.tech/blog,none,weekly,true
+Elasticsearch Labs,https://www.elastic.co/search-labs/rss/feed.xml,https://www.elastic.co/search-labs,none,weekly,true
+Latent Space,https://latent.space/feed,https://www.latent.space,none,daily,true
+The New Stack: AI,https://thenewstack.io/ai/feed/,https://thenewstack.io/ai/,none,daily,true
+"InfoQ: AI, ML & Data Engineering",https://feed.infoq.com/ai-ml-data-eng/,https://www.infoq.com/ai-ml-data-eng/,none,daily,true
+O'Reilly Radar,https://www.oreilly.com/radar/feed/,https://www.oreilly.com/radar/,none,daily,true
+Towards Data Science,https://towardsdatascience.com/feed/,https://towardsdatascience.com,none,daily,true
+Ben's Bites,https://www.bensbites.com/feed,https://www.bensbites.com,none,weekly,true
+a16z,https://www.a16z.news/feed,https://www.a16z.news,none,daily,true
+speedrun,https://speedrun.substack.com/feed,https://speedrun.substack.com,none,weekly,true
+First Round Review,https://review.firstround.com/articles/rss/,https://review.firstround.com,none,weekly,true
+Y Combinator Blog,https://www.ycombinator.com/blog/rss/,https://www.ycombinator.com/blog,none,weekly,true
+Tomasz Tunguz,https://tomtunguz.com/index.xml,https://tomtunguz.com,none,weekly,true
+Clouded Judgement,https://cloudedjudgement.substack.com/feed,https://cloudedjudgement.substack.com,none,weekly,true
+Hunter Walk,https://hunterwalk.com/feed/,https://hunterwalk.com,none,weekly,true
+Feld Thoughts,https://feld.com/index.xml,https://feld.com,none,weekly,true
+Steve Blank,https://steveblank.com/feed/,https://steveblank.com,none,weekly,true
+NextView Ventures,https://nextview.vc/blog/feed/,https://nextview.vc/blog,none,weekly,true
+Collaborative Fund,https://collabfund.com/feed.xml,https://collabfund.com/blog,none,weekly,true
+Unusual Ventures,https://www.unusual.vc/feed/,https://www.unusual.vc,none,monthly,true
+Digital Native,https://www.digitalnative.tech/feed,https://www.digitalnative.tech,none,monthly,true
+A Smart Bear,https://longform.asmartbear.com/index.xml,https://longform.asmartbear.com,none,monthly,true
+Kellblog,https://www.kellblog.com/rss/,https://www.kellblog.com,none,weekly,true
+Derek Sivers,https://sive.rs/feed.xml,https://sive.rs,none,weekly,true
+DHH,https://world.hey.com/dhh/feed.atom,https://world.hey.com/dhh,none,monthly,true
+Jason Fried,https://world.hey.com/jason/feed.atom,https://world.hey.com/jason,none,irregular,true
+Casey Accidental,https://www.caseyaccidental.com/feed,https://www.caseyaccidental.com,none,weekly,true
+The Beautiful Mess,https://cutlefish.substack.com/feed,https://cutlefish.substack.com,none,weekly,true
+SVPG,https://www.svpg.com/feed/,https://www.svpg.com,none,weekly,true
+Product for Engineers,https://newsletter.posthog.com/feed,https://newsletter.posthog.com,none,weekly,true
+PostHog Blog,https://posthog.com/rss.xml,https://posthog.com/blog,none,weekly,true
+Elezea,https://elezea.com/feed.xml,https://elezea.com,none,weekly,true
+Ask a Manager,https://www.askamanager.org/feed,https://www.askamanager.org,none,daily,true
+Rands in Repose,https://randsinrepose.com/feed/,https://randsinrepose.com,none,weekly,true
+Irrational Exuberance,https://lethain.com/feeds/,https://lethain.com,none,monthly,true
+Stay SaaSy,https://staysaasy.com/feed.xml,https://staysaasy.com,none,monthly,true
+charity.wtf,https://charity.wtf/feed,https://charity.wtf,none,irregular,true
+Camille Fournier,https://skamille.medium.com/feed,https://skamille.medium.com,none,irregular,true
+SaaStr,https://www.saastr.com/feed/,https://www.saastr.com,none,daily,true
+SaaS Mag,https://www.saasmag.com/feed/,https://www.saasmag.com,none,weekly,true
+The SaaS Podcast,https://feeds.transistor.fm/the-saas-podcast-real-lessons-on-growing-profitable-saas,https://saasclub.io,none,weekly,true
+Gong Blog,https://www.gong.io/blog/rss.xml,https://www.gong.io/blog,none,weekly,true
+Chargebee Blog,https://www.chargebee.com/blog/feed/,https://www.chargebee.com/blog,none,weekly,true
+ChartMogul Blog,https://chartmogul.com/blog/feed.xml,https://chartmogul.com/blog,none,monthly,true
+Kruze Consulting,https://kruzeconsulting.com/blog/recent_feed/index.xml,https://kruzeconsulting.com/blog,none,weekly,true
+Cooley GO,https://www.cooleygo.com/feed/,https://www.cooleygo.com,none,weekly,true
+levels.io,https://levels.io/rss/longform,https://levels.io,none,weekly,true
+Justin Jackson,https://justinjackson.ca/feed,https://justinjackson.ca,none,monthly,true
+Nathan Barry,https://nathanbarry.com/feed/,https://nathanbarry.com,none,weekly,true
+Startups for the Rest of Us,https://feeds.castos.com/mqv6,https://www.startupsfortherestofus.com,none,weekly,true
+TinySeed,https://tinyseed.com/latest?format=rss,https://tinyseed.com/latest,none,monthly,true
+Practical Founders,https://practicalfounders.com/feed/,https://practicalfounders.com,none,weekly,true
+OkDork,https://okdork.com/feed/,https://noahkagan.com,none,monthly,true
+SparkToro,https://sparktoro.com/blog/feed/,https://sparktoro.com/blog,none,weekly,true
+Acquire.com Blog,https://blog.acquire.com/feed/,https://blog.acquire.com,none,weekly,true
+Empire Flippers,https://empireflippers.com/feed/,https://empireflippers.com/blog,none,weekly,true
+TechCrunch Startups,https://techcrunch.com/category/startups/feed/,https://techcrunch.com/category/startups,none,daily,true
+TechCrunch Venture,https://techcrunch.com/category/venture/feed/,https://techcrunch.com/category/venture,none,daily,true
+Crunchbase News,https://news.crunchbase.com/feed/,https://news.crunchbase.com,none,daily,true
+GeekWire Startups,https://www.geekwire.com/startups/feed/,https://www.geekwire.com/startups,none,daily,true
+Tech.eu,https://tech.eu/feed/,https://tech.eu,none,daily,true
+UKTN,https://www.uktech.news/feed,https://www.uktech.news,none,daily,true
+BetaKit,https://betakit.com/feed/,https://betakit.com,none,daily,true
+TechCabal,https://techcabal.com/feed/,https://techcabal.com,none,daily,true
+e27,https://e27.co/feed/,https://e27.co,none,daily,true
+Startups.co.uk,https://startups.co.uk/feed/,https://startups.co.uk,none,daily,true
+Practical Ecommerce,https://www.practicalecommerce.com/feed,https://www.practicalecommerce.com,none,daily,true
+Foundation,https://foundationinc.co/feed/,https://foundationinc.co,none,weekly,true
+HubSpot Marketing Blog,https://blog.hubspot.com/marketing/rss.xml,https://blog.hubspot.com/marketing,none,daily,true
+Andrew Chen,https://andrewchen.substack.com/feed,https://andrewchen.substack.com,none,irregular,true
+April Dunford,https://aprildunford.substack.com/feed,https://aprildunford.substack.com,none,irregular,true
+Jon Loomer,https://www.jonloomer.com/feed/,https://www.jonloomer.com,none,weekly,true
+Common Thread Collective,https://commonthreadco.com/blogs/coachs-corner.atom,https://commonthreadco.com/blogs/coachs-corner,none,weekly,true
+PPC Land,https://ppc.land/rss/,https://ppc.land,none,daily,true
+Google Ads & Commerce Blog,https://blog.google/products/ads-commerce/rss/,https://blog.google/products/ads-commerce/,none,weekly,true
+Search Engine Journal,https://www.searchenginejournal.com/feed/,https://www.searchenginejournal.com,none,daily,true
+Search Engine Roundtable,https://www.seroundtable.com/index.rdf,https://www.seroundtable.com,none,daily,true
+Amanda Natividad,https://amandanat.substack.com/feed,https://amandanat.substack.com,none,weekly,true
+Seth Godin,https://seths.blog/feed/,https://seths.blog,none,daily,true
+Ahrefs Blog,https://ahrefs.com/blog/feed/,https://ahrefs.com/blog,none,weekly,true
+Buffer,https://buffer.com/resources/rss/,https://buffer.com/resources,none,weekly,true
+Sprout Social Insights,https://sproutsocial.com/insights/feed/,https://sproutsocial.com/insights,none,weekly,true
+Moz Blog,https://moz.com/feeds/blog.rss,https://moz.com/blog,none,weekly,true
+Marketing Dive,https://www.marketingdive.com/feeds/news/,https://www.marketingdive.com,none,daily,true
+Social Media Today,https://www.socialmediatoday.com/feeds/news/,https://www.socialmediatoday.com,none,daily,true
+MarTech,https://martech.org/feed/,https://martech.org,none,daily,true
+Muse by Clio,https://musebyclios.com/feed/,https://musebyclios.com,none,daily,true
+Social Media Examiner,https://www.socialmediaexaminer.com/feed/,https://www.socialmediaexaminer.com,none,weekly,true
+Hootsuite Blog,https://blog.hootsuite.com/feed/,https://blog.hootsuite.com,none,weekly,true
+TechCrunch Social,https://techcrunch.com/category/social/feed/,https://techcrunch.com/category/social/,none,daily,true
+Meta Newsroom,https://about.fb.com/feed/,https://about.fb.com/news/,none,weekly,true
+Chief Marketer,https://www.chiefmarketer.com/feed/,https://www.chiefmarketer.com,none,daily,true
+CX Dive,https://www.customerexperiencedive.com/feeds/news/,https://www.customerexperiencedive.com,none,daily,true
+Semrush Blog,https://www.semrush.com/blog/feed/,https://www.semrush.com/blog/,none,daily,true
+WordStream,https://www.wordstream.com/blog/feed,https://www.wordstream.com/blog,none,weekly,true
+Retail Dive,https://www.retaildive.com/feeds/news/,https://www.retaildive.com,none,daily,true
+Digital Commerce 360,https://www.digitalcommerce360.com/feed/,https://www.digitalcommerce360.com,none,daily,true
+Omnisend Blog,https://www.omnisend.com/blog/feed/,https://www.omnisend.com/blog/,none,weekly,true
+Campaign Brief,https://campaignbrief.com/feed/,https://campaignbrief.com,none,daily,true
+PR Daily,https://www.prdaily.com/feed/,https://www.prdaily.com,none,daily,true
+Design Week,https://www.designweek.co.uk/feed/,https://www.designweek.co.uk,none,daily,true
+Dieline,https://thedieline.com/feed,https://thedieline.com,none,daily,true
+BP&O,https://bpando.org/feed/,https://bpando.org,none,weekly,true
+Link in Bio,https://www.milkkarten.net/feed,https://www.milkkarten.net,none,weekly,true
+ICYMI,https://liahaberman.substack.com/feed,https://liahaberman.substack.com,none,weekly,true
+Socialinsider Blog,https://www.socialinsider.io/blog/rss/,https://www.socialinsider.io/blog,none,weekly,true
+YouTube Official Blog,https://blog.youtube/rss/,https://blog.youtube,none,weekly,true
+Reddit Upvoted,https://redditinc.com/blog/rss.xml,https://redditinc.com/blog,none,weekly,true
+Product Marketing Alliance,https://www.productmarketingalliance.com/feed/,https://www.productmarketingalliance.com,none,weekly,true
+Siege Media Blog,https://www.siegemedia.com/feed,https://www.siegemedia.com/blog,none,weekly,true
+Lily Ray,https://lilyray.substack.com/feed,https://lilyray.substack.com,none,weekly,true
+GSQi,https://www.gsqi.com/marketing-blog/feed/,https://www.gsqi.com/marketing-blog/,none,irregular,true
+Google Search Central Blog,https://developers.google.com/search/blog/feed.xml,https://developers.google.com/search/blog,none,irregular,true
+Microsoft Advertising Blog,https://about.ads.microsoft.com/en/blog/rss,https://about.ads.microsoft.com/en/blog,none,irregular,true
+PPC Hero,https://www.ppchero.com/feed/,https://www.ppchero.com,none,weekly,true

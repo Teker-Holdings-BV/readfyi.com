@@ -4,7 +4,8 @@ TODOs:
     - 10:00 Scrape all sources and persist them in the db with url, title and content
     - 11:00 Query all articles from the db that do not have a score, call the Jev API and give them all a score based on the newsletter and newsletter avatar
     - 12:00 Per newsletter query the articles db sorted by relevance score for that particular newsletter and limit to 10, and send the email
-- 
+- Implement automated affiliate links injection with PartnerStack or Impact.com
+    - Sign up to as many affiliate platforms as possible, until one accepts
 - Remove articles that are behind a paywall
 - Add PostHog recording
 - When updating subscription it should give visual feedback

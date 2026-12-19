@@ -6,11 +6,10 @@ import { MARKETER_SOURCES } from './marketer.sources';
 /**
  * Hand-picked content sources, one list per newsletter.
  *
- * v1 curation is random, so quality comes from these lists. Sample in two
- * steps so high-volume feeds (news sites, PPC Land) don't crowd out
- * individual authors:
- *   1. pick sources at random, then a recent item from each
- *   2. fetch the full article before summarizing (see `paywall`)
+ * The runtime source list is src/assets/sources.csv. Articles from it are
+ * stored, scored per newsletter by Jev and ranked (see ArticleScraperService,
+ * ArticleScoringService and ArticlesService). These TS lists are kept as the
+ * curated origin of that CSV.
  */
 
 export interface SourceConfig {

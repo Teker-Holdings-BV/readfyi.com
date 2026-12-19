@@ -1,38 +1,99 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
-import { Article, pickArticles } from './article-picker';
-import { SOURCES_BY_NEWSLETTER } from './sources';
+import { Repository } from 'typeorm';
+import {
+  CANDIDATE_MAX_SCRAPE_AGE_MINUTES,
+  RankCandidate,
+  rankArticles,
+  RankedArticle,
+} from './article-ranking';
+import { ArticleScoresEntity } from './article-scores.entity';
+import { ArticlesEntity } from './articles.entity';
+
+/** Articles are deleted this many days after they were scraped. */
+const RETENTION_DAYS = 30;
+
+interface CandidateRow {
+  uuid: string;
+  url: string;
+  title: string;
+  source: string;
+  relevance: number;
+  value: number;
+  publishedAt: Date | null;
+  scrapedAt: Date;
+}
 
 @Injectable()
 export class ArticlesService {
   private readonly logger = new Logger(ArticlesService.name);
 
+  constructor(
+    @InjectRepository(ArticlesEntity)
+    private readonly articles: Repository<ArticlesEntity>,
+    @InjectRepository(ArticleScoresEntity)
+    private readonly scores: Repository<ArticleScoresEntity>,
+  ) {}
+
   /**
-   * Picks `count` random recent articles from the newsletter's sources.
-   * Returns fewer (or none) when the feeds don't have enough articles.
+   * The `count` best scored articles for a newsletter: scored for it and
+   * scraped in the last 24 hours (so no article is sent twice), ranked by
+   * relevance × value with recency decay. Returns fewer
+   * (or none) when there aren't enough. Never falls back to unscored or
+   * random articles.
    */
-  async pickForNewsletter(
+  async findTopForNewsletter(
     newsletter: NewsletterEnum,
     count: number,
-    days = 2,
-  ): Promise<Article[]> {
-    const sources = SOURCES_BY_NEWSLETTER[newsletter] ?? [];
-    const articles = await pickArticles(sources, {
-      count,
-      days,
-      onFeedResult: (result) => {
-        if (!result.ok) {
-          this.logger.warn(`Feed "${result.source}" failed: ${result.error}`);
-        }
-      },
-      onDeadLink: (article) =>
-        this.logger.warn(
-          `Dropped broken link from "${article.source}": ${article.url}`,
-        ),
-    });
-    this.logger.log(
-      `Picked ${articles.length} of ${count} articles for "${newsletter}".`,
+    now = new Date(),
+  ): Promise<RankedArticle[]> {
+    const cutoff = new Date(
+      now.getTime() - CANDIDATE_MAX_SCRAPE_AGE_MINUTES * 60_000,
     );
-    return articles;
+    const rows = await this.scores
+      .createQueryBuilder('score')
+      .innerJoin('score.article', 'article')
+      .select('article.uuid', 'uuid')
+      .addSelect('article.url', 'url')
+      .addSelect('article.title', 'title')
+      .addSelect('article.source', 'source')
+      .addSelect('score.relevance', 'relevance')
+      .addSelect('score.value', 'value')
+      .addSelect('article.publishedAt', 'publishedAt')
+      .addSelect('article.scrapedAt', 'scrapedAt')
+      .where('score.newsletter = :newsletter', { newsletter })
+      .andWhere('article.scrapedAt >= :cutoff', { cutoff })
+      .getRawMany<CandidateRow>();
+
+    const candidates: RankCandidate[] = rows.map((row) => ({
+      ...row,
+      relevance: Number(row.relevance),
+      value: Number(row.value),
+    }));
+    const top = rankArticles(candidates, now).slice(0, count);
+    this.logger.log(
+      `Found ${candidates.length} scored candidates for "${newsletter}"; returning ${top.length}.`,
+    );
+    return top;
+  }
+
+  /**
+   * Deletes articles scraped more than 30 days ago; their scores cascade.
+   * The Cleanup step of the Prepare pipeline (see PreparePipelineService).
+   */
+  async deleteExpiredArticles(): Promise<number> {
+    const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const result = await this.articles
+      .createQueryBuilder()
+      .delete()
+      .from(ArticlesEntity)
+      .where('"scrapedAt" < :cutoff', { cutoff })
+      .execute();
+    const deleted = result.affected ?? 0;
+    this.logger.log(
+      `Deleted ${deleted} articles scraped more than ${RETENTION_DAYS} days ago.`,
+    );
+    return deleted;
   }
 }
