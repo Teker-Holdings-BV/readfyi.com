@@ -1,0 +1,1 @@
+- per newsletter issue maximum 1 article per source/website
