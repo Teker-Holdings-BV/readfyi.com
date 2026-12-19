@@ -51,17 +51,29 @@ flowchart TD
             D0["For each newsletter in NewsletterEnum<br/>(one failing never stops the others)"]
             D1{"Already sent today?"}
             D2["Leave it untouched"]
-            D3["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter AND scraped in the last 24h<br/>(each article is eligible for exactly one issue)"]
+            D3["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter AND scraped in the last 24h<br/>(each article is eligible for exactly one issue)<br/>also reads clickAppeal and the first ~4,000 chars of content"]
             D4["rank = relevance × value / 100 × 0.5^(ageMinutes / 2880)<br/>age = publishedAt ?? scrapedAt<br/>sort by rank, newer first on a tie; take the top 10"]
             D5{"Any articles?"}
             D6["Log an error, create no row"]
-            D7["Write markdown: intro,<br/>numbered list of up to 10 links, sign-off<br/>title = the UTC day, e.g. Saturday, December 19, 2026"]
+            DW0["Code picks the 3 articles with the highest clickAppeal<br/>(NULL lowest, ties by issue rank, filled from issue order)"]
+            DK{"Is ANTHROPIC_API_KEY set?"}
+            DW1["ONE Claude Haiku 5.5 request per newsletter (effort medium, structured JSON)<br/>system: avatar (label, goals, pains, tone, voice) + rules<br/>user: the 10 articles as untrusted, escaped data<br/>out: 3 subject parts (text + emoji) + 10 summaries (350-500 chars)"]
+            CLAUDE(["Anthropic API<br/>messages.parse · claude-haiku-5-5"])
+            DW2{"Valid output?<br/>(API error, refusal, max_tokens,<br/>bad JSON or format = retry once)"}
+            D7["title = 'text 1 emoji 1 · text 2 emoji 2 · text 3 emoji 3' (built by code)<br/>markdown: per article a bold linked title + summary,<br/>blank line between, sign-off. No intro, no list"]
+            D7F["Fallback: log an error, writer = fallback<br/>title = the UTC day, e.g. Saturday, December 19, 2026<br/>markdown: bold linked titles only, no summaries, sign-off"]
             D8[("INSERT or UPDATE issues<br/>(newsletter, issueDate = UTC day): title + markdown<br/>overwrites an unsent draft")]
             D0 --> D1
             D1 -- yes --> D2
             D1 -- no --> D3 --> D4 --> D5
             D5 -- no --> D6
-            D5 -- yes --> D7 --> D8
+            D5 -- yes --> DW0 --> DK
+            DK -- yes --> DW1 --> DW2
+            DK -- no --> D7F
+            DW2 -- yes --> D7 --> D8
+            DW2 -- "no, after the 2nd attempt" --> D7F --> D8
+            AV -. "reader profile" .-> DW1
+            DW1 <-.-> CLAUDE
         end
 
         SCRAPE -- "then, even if Scrape failed" --> CLEANUP
@@ -97,8 +109,9 @@ flowchart TD
 ## Notes
 
 - **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A second Prepare run that starts while one is still running is skipped.
-- **clickAppeal is stored, not used yet:** it does not affect ranking. It is meant for picking the most clickable picks of an issue later (e.g. for the subject line). Rows scored before it was added have NULL and are not rescored.
-- **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The title (e.g. `Saturday, December 19, 2026`) is computed in UTC, so it always matches the day in the public URL.
+- **clickAppeal picks the subject articles, not the ranking:** the 3 articles with the highest clickAppeal among an issue's 10 form the subject line (ranking ignores it). Rows scored before it was added have NULL (counted lowest) and are not rescored.
+- **Claude writes the subject and summaries:** one `claude-haiku-5-5` request per newsletter needs `ANTHROPIC_API_KEY` (next to `JEV_API_KEY`). The code, not Claude, chooses the 3 subject articles and assembles the exact subject; it validates Claude's output (indices, counts, one non-spam emoji each, no ALL CAPS or `!`). Summaries outside 350-500 characters are accepted with a warning. A failed request is retried once; after that (or without a key) the issue is drafted anyway with the date title and linked titles without summaries, and the Draft summary shows `writer: fallback`. Summaries are fully escaped in markdown, so they cannot inject links or HTML.
+- **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The subject (title) has no date; the `issueDate` column and the public URL carry the day. Only the fallback title (e.g. `Saturday, December 19, 2026`) is a date, computed in UTC so it matches the URL.
 - **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running Draft (or Prepare) overwrites an unsent issue, including manual edits. A sent issue is never touched.
 - **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` after sending at least one email.
 - **Adding a newsletter:** add it to `NewsletterEnum` and add its avatar to `NEWSLETTER_AVATARS`. No migration is needed. Existing articles have no score row for the new newsletter, so the next Prepare run scores them.
