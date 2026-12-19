@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { ArticlesService } from '../sources/articles.service';
 import {
   buildIssueMarkdown,
@@ -137,6 +137,16 @@ export class IssuesService {
     issueDate: string,
   ): Promise<IssuesEntity | null> {
     return this.issues.findOne({ where: { newsletter, issueDate } });
+  }
+
+  /** Only issues that were sent are public; drafts never are. */
+  findPublished(
+    newsletter: NewsletterEnum,
+    issueDate: string,
+  ): Promise<IssuesEntity | null> {
+    return this.issues.findOne({
+      where: { newsletter, issueDate, sentAt: Not(IsNull()) },
+    });
   }
 
   async markSent(uuid: string, sentAt = new Date()): Promise<void> {

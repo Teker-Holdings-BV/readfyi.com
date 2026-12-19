@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NewsletterEnum } from '@readfyi/shared';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { ArticlesService } from '../sources/articles.service';
 import { buildIssueMarkdown } from './issue-content';
 import { IssuesEntity } from './issues.entity';
@@ -144,5 +144,25 @@ describe('IssuesService', () => {
 
     await service.markSent('u1', now);
     expect(update).toHaveBeenCalledWith({ uuid: 'u1' }, { sentAt: now });
+  });
+
+  it('finds only published (sent) issues', async () => {
+    const row = { uuid: 'u1' };
+    findOne.mockResolvedValueOnce(row);
+    expect(await service.findPublished(NewsletterEnum.AI, '2026-12-19')).toBe(
+      row,
+    );
+    expect(findOne).toHaveBeenCalledWith({
+      where: {
+        newsletter: NewsletterEnum.AI,
+        issueDate: '2026-12-19',
+        sentAt: Not(IsNull()),
+      },
+    });
+
+    findOne.mockResolvedValueOnce(null);
+    expect(
+      await service.findPublished(NewsletterEnum.AI, '2026-12-19'),
+    ).toBeNull();
   });
 });

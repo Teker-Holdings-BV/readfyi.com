@@ -5,8 +5,9 @@
  * an import cycle (newsletters already imports sources).
  *
  * Two jobs per day:
- *   PREPARE_CRON  scrape → cleanup → score (PreparePipelineService)
- *   SEND_CRON     rank and send each newsletter (NewsletterSenderService)
+ *   PREPARE_CRON  scrape → cleanup → score → draft (PreparePipelineService,
+ *                 in src/pipeline)
+ *   SEND_CRON     emails today's drafted issue (NewsletterSenderService)
  * The gap between them is reserved for editorial changes before sending.
  */
 export const PIPELINE_TIME_ZONE = 'Europe/Amsterdam';
