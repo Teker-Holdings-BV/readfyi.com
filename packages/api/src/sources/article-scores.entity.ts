@@ -4,7 +4,8 @@ import { BaseEntity } from '../common/base.entity';
 import { ArticlesEntity } from './articles.entity';
 
 /**
- * How relevant and how valuable one article is for one newsletter's reader.
+ * How relevant, how valuable and how click-worthy one article is for one
+ * newsletter's reader.
  *
  * `newsletter` is a plain varchar rather than a Postgres enum, so adding a
  * NewsletterEnum value needs no migration: articles without a row for it are
@@ -48,6 +49,20 @@ export class ArticleScoresEntity extends BaseEntity {
 
   @Column({ type: 'jsonb' })
   valueProbabilities: Record<string, number>;
+
+  /**
+   * How strongly the title, seen in an inbox, would make this reader want to
+   * click (no pull → irresistible), when it fairly represents the article.
+   * 0-100, not rounded. NULL for rows scored before this was added.
+   */
+  @Column({ type: 'double precision', nullable: true })
+  clickAppeal: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  clickAppealConfidence: number | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  clickAppealProbabilities: Record<string, number> | null;
 
   @Column({ type: 'varchar' })
   model: string;

@@ -37,6 +37,7 @@
     "publish": "bash ../../scripts/publish-api.sh"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@aws-sdk/client-sesv2": "^3.1168.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.2",

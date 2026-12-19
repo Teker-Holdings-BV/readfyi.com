@@ -17,6 +17,10 @@ export interface RankCandidate {
   relevance: number;
   /** 0-100. */
   value: number;
+  /** 0-100, or null when this article has no click-appeal score yet. */
+  clickAppeal: number | null;
+  /** Feed text; the query may return only its first characters. */
+  content: string;
   publishedAt: Date | null;
   scrapedAt: Date;
 }

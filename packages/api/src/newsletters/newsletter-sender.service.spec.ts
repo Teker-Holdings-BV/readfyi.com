@@ -173,16 +173,16 @@ describe('NewsletterSenderService', () => {
     const email = sentEmails()[0];
 
     expect(email.htmlBody).toMatch(
-      /^<p>These are worth your read:<\/p>\n<ol>\n(<li><a href="[^"]+">[^<]+<\/a><\/li>\n){10}<\/ol>\n<p>Halil from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
+      /^(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p>Halil from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
     );
     expect(email.htmlBody).toContain(
-      '<li><a href="https://example.com/1">Article 1</a></li>',
+      '<p><strong><a href="https://example.com/1">Article 1</a></strong></p>',
     );
     expect(email.plainTextContent).toMatch(
-      /^These are worth your read:\n\n1\. Article 1\n {3}https:\/\/example\.com\/1\n/,
+      /^Article 1\nhttps:\/\/example\.com\/1\n\nArticle 2\n/,
     );
     expect(email.plainTextContent).toContain(
-      '10. Article 10\n   https://example.com/10\n\nHalil from FYI\n\n--\nYou receive this because you subscribed to FYI: AI.\nUnsubscribe or manage your subscriptions: https://readfyi.com/manage-subscriptions?token=uuid-1\n',
+      'Article 10\nhttps://example.com/10\n\nHalil from FYI\n\n--\nYou receive this because you subscribed to FYI: AI.\nUnsubscribe or manage your subscriptions: https://readfyi.com/manage-subscriptions?token=uuid-1\n',
     );
   });
 
