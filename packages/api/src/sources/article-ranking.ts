@@ -19,6 +19,8 @@ export interface RankCandidate {
   value: number;
   /** 0-100, or null when this article has no click-appeal score yet. */
   clickAppeal: number | null;
+  /** Characters of the full content (articles.contentCharsLength). */
+  contentCharsLength: number;
   /** Feed text; the query may return only its first characters. */
   content: string;
   publishedAt: Date | null;

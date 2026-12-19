@@ -173,7 +173,7 @@ describe('NewsletterSenderService', () => {
     const email = sentEmails()[0];
 
     expect(email.htmlBody).toMatch(
-      /^(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p>Halil from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
+      /^(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p><a href="https:\/\/www\.linkedin\.com\/in\/halil-teker">Halil<\/a> from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
     );
     expect(email.htmlBody).toContain(
       '<p><strong><a href="https://example.com/1">Article 1</a></strong></p>',
