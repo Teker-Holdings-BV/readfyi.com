@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
 import { IsNull, Not, Repository } from 'typeorm';
+import { RankedArticle } from '../sources/article-ranking';
 import { ArticlesService } from '../sources/articles.service';
 import {
   buildIssueMarkdown,
   formatIssueTitle,
   issueDateFor,
 } from './issue-content';
+import { IssueWriterService } from './issue-writer.service';
 import { IssuesEntity } from './issues.entity';
 
 /** Number of articles in each newsletter issue. */
@@ -26,6 +28,8 @@ export interface DraftIssueSummary {
   status: DraftStatus;
   articles: number;
   error?: string;
+  /** Who wrote the subject and summaries; 'fallback' means Claude failed. */
+  writer?: 'claude' | 'fallback';
 }
 
 @Injectable()
@@ -36,6 +40,7 @@ export class IssuesService {
     @InjectRepository(IssuesEntity)
     private readonly issues: Repository<IssuesEntity>,
     private readonly articles: ArticlesService,
+    private readonly writer: IssueWriterService,
   ) {}
 
   /**
@@ -62,12 +67,18 @@ export class IssuesService {
     issueDate: string,
     now: Date,
   ): Promise<DraftIssueSummary> {
-    const summary = (status: DraftStatus, articles = 0, error?: string) => ({
+    const summary = (
+      status: DraftStatus,
+      articles = 0,
+      error?: string,
+      writer?: DraftIssueSummary['writer'],
+    ): DraftIssueSummary => ({
       newsletter,
       issueDate,
       status,
       articles,
       ...(error === undefined ? {} : { error }),
+      ...(writer === undefined ? {} : { writer }),
     });
 
     try {
@@ -91,8 +102,11 @@ export class IssuesService {
         return summary('skipped-no-articles');
       }
 
-      const title = formatIssueTitle(issueDate);
-      const markdown = buildIssueMarkdown(top);
+      const { title, markdown, writer } = await this.write(
+        newsletter,
+        issueDate,
+        top,
+      );
 
       if (existing) {
         // The sentAt guard makes the overwrite atomic against a concurrent Send.
@@ -109,7 +123,7 @@ export class IssuesService {
         this.logger.log(
           `Overwrote the draft of "${newsletter}" ${issueDate} (${top.length} articles).`,
         );
-        return summary('overwritten', top.length);
+        return summary('overwritten', top.length, undefined, writer);
       }
 
       await this.issues.insert({
@@ -122,13 +136,52 @@ export class IssuesService {
       this.logger.log(
         `Drafted "${newsletter}" ${issueDate} (${top.length} articles).`,
       );
-      return summary('drafted', top.length);
+      return summary('drafted', top.length, undefined, writer);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
         `Drafting "${newsletter}" ${issueDate} failed: ${message}`,
       );
       return summary('failed', 0, message);
+    }
+  }
+
+  /**
+   * The title and markdown of an issue: written by Claude, or (when Claude
+   * fails twice or has no key) the date title with linked titles only, so the
+   * newsletter still goes out.
+   */
+  private async write(
+    newsletter: NewsletterEnum,
+    issueDate: string,
+    top: RankedArticle[],
+  ): Promise<{
+    title: string;
+    markdown: string;
+    writer: 'claude' | 'fallback';
+  }> {
+    try {
+      const written = await this.writer.write(newsletter, top);
+      return {
+        title: written.title,
+        markdown: buildIssueMarkdown(
+          top.map((article, i) => ({
+            ...article,
+            summary: written.summaries[i],
+          })),
+        ),
+        writer: 'claude',
+      };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Claude could not write "${newsletter}" ${issueDate}; using the fallback issue: ${reason}`,
+      );
+      return {
+        title: formatIssueTitle(issueDate),
+        markdown: buildIssueMarkdown(top),
+        writer: 'fallback',
+      };
     }
   }
 

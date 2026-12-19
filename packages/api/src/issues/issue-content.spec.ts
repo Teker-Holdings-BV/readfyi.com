@@ -1,5 +1,6 @@
 import {
   buildIssueMarkdown,
+  escapeMarkdownSummary,
   escapeMarkdownText,
   formatIssueTitle,
   isIssueDate,
@@ -11,14 +12,41 @@ import {
 
 describe('issue-content', () => {
   describe('buildIssueMarkdown', () => {
-    it('builds the intro, a numbered link list and the sign-off', () => {
+    it('builds a bold linked title and summary per article, then the sign-off', () => {
+      expect(
+        buildIssueMarkdown([
+          {
+            title: 'Article 1',
+            url: 'https://example.com/1',
+            summary: 'Sum 1.',
+          },
+          {
+            title: 'Article 2',
+            url: 'https://example.com/2',
+            summary: 'Sum 2',
+          },
+        ]),
+      ).toBe(
+        '**[Article 1](https://example.com/1)**\\\nSum 1\\.\n\n**[Article 2](https://example.com/2)**\\\nSum 2\n\nHalil from FYI',
+      );
+    });
+
+    it('has no intro and no list markers', () => {
+      const markdown = buildIssueMarkdown([
+        { title: 'A', url: 'https://example.com/1', summary: 's' },
+      ]);
+      expect(markdown).not.toContain('worth your read');
+      expect(markdown).not.toMatch(/^\d+\. /m);
+    });
+
+    it('without summaries is just the bold link line per article', () => {
       expect(
         buildIssueMarkdown([
           { title: 'Article 1', url: 'https://example.com/1' },
           { title: 'Article 2', url: 'https://example.com/2' },
         ]),
       ).toBe(
-        'These are worth your read:\n\n1. [Article 1](https://example.com/1)\n2. [Article 2](https://example.com/2)\n\nHalil from FYI',
+        '**[Article 1](https://example.com/1)**\n\n**[Article 2](https://example.com/2)**\n\nHalil from FYI',
       );
     });
 
@@ -27,7 +55,15 @@ describe('issue-content', () => {
         buildIssueMarkdown([
           { title: '  \n ', url: 'https://example.com/a_b' },
         ]),
-      ).toContain('1. [https://example.com/a\\_b](https://example.com/a_b)');
+      ).toContain('**[https://example.com/a\\_b](https://example.com/a_b)**');
+    });
+  });
+
+  describe('escapeMarkdownSummary', () => {
+    it('collapses whitespace and escapes every ASCII punctuation character', () => {
+      expect(escapeMarkdownSummary('  a\n b!  # (x) ')).toBe(
+        'a b\\! \\# \\(x\\)',
+      );
     });
   });
 
@@ -83,39 +119,95 @@ describe('issue-content', () => {
 
   describe('rendering', () => {
     const articles = [
-      { title: 'Article 1', url: 'https://example.com/1' },
-      { title: 'Article 2', url: 'https://example.com/2' },
+      {
+        title: 'Article 1',
+        url: 'https://example.com/1',
+        summary: 'First summary.',
+      },
+      {
+        title: 'Article 2',
+        url: 'https://example.com/2',
+        summary: 'Second summary.',
+      },
     ];
     const trickyTitle =
       'Tricky [x] <b>y</b> back\\slash & more *stars* _under_';
     const trickyUrl = 'https://example.com/a (b)?x=1&y=2';
 
-    it('renders minimal HTML', () => {
+    it('renders each title as a bold link, a br, then the summary', () => {
       const html = renderIssueHtml(buildIssueMarkdown(articles));
 
-      expect(html).toContain('<p>These are worth your read:</p>');
-      expect(html).toContain('<ol>');
       expect(html).toContain(
-        '<li><a href="https://example.com/1">Article 1</a></li>',
+        '<p><strong><a href="https://example.com/1">Article 1</a></strong><br>First summary.</p>',
       );
       expect(html).toContain('<p>Halil from FYI</p>');
-      expect(html).not.toMatch(/style=|<img|<script/);
+      expect(html).not.toMatch(/<ol|<li|style=|<img|<script/);
     });
 
-    it('renders plain text with the URL on the next line', () => {
+    it('renders the fallback shape without summaries', () => {
+      const html = renderIssueHtml(
+        buildIssueMarkdown([{ title: 'A', url: 'https://example.com/1' }]),
+      );
+      expect(html).toContain(
+        '<p><strong><a href="https://example.com/1">A</a></strong></p>',
+      );
+    });
+
+    it('keeps a hostile summary inert: one link per article, no raw tags', () => {
+      const html = renderIssueHtml(
+        buildIssueMarkdown([
+          {
+            title: 'Safe',
+            url: 'https://example.com/1',
+            summary:
+              'See [x](https://evil.test) and https://evil.test/a and www.evil.test and a@evil.test <img src=x onerror=1><script>1</script> &amp; \n# heading\n- item',
+          },
+        ]),
+      );
+
+      expect(html.match(/<a /g)).toHaveLength(1);
+      expect(html).not.toMatch(/<img|<script|<h1|<li|<ul/);
+      expect(html).toContain('&lt;img');
+      expect(html).toContain('www.evil.test');
+    });
+
+    it('renders plain text as title, URL and summary lines', () => {
       expect(renderIssuePlainText(buildIssueMarkdown(articles))).toBe(
+        'Article 1\nhttps://example.com/1\nFirst summary.\n\nArticle 2\nhttps://example.com/2\nSecond summary.\n\nHalil from FYI',
+      );
+    });
+
+    it('renders fallback plain text as title and URL', () => {
+      expect(
+        renderIssuePlainText(
+          buildIssueMarkdown([
+            { title: 'Article 1', url: 'https://example.com/1' },
+          ]),
+        ),
+      ).toBe('Article 1\nhttps://example.com/1\n\nHalil from FYI');
+    });
+
+    it('still renders the numbered list of older issues', () => {
+      const old =
+        'These are worth your read:\n\n1. [Article 1](https://example.com/1)\n2. [Article 2](https://example.com/2)\n\nHalil from FYI';
+      expect(renderIssueHtml(old)).toContain(
+        '<li><a href="https://example.com/1">Article 1</a></li>',
+      );
+      expect(renderIssuePlainText(old)).toBe(
         'These are worth your read:\n\n1. Article 1\n   https://example.com/1\n2. Article 2\n   https://example.com/2\n\nHalil from FYI',
       );
     });
 
-    it('round-trips a tricky title and URL', () => {
+    it('round-trips a tricky title, URL and punctuation-heavy summary', () => {
+      const summary = 'Q&A: a_b *c* [d] (e) <f> \\ ` ~ | ok.';
       const markdown = buildIssueMarkdown([
-        { title: trickyTitle, url: trickyUrl },
+        { title: trickyTitle, url: trickyUrl, summary },
       ]);
 
       const text = renderIssuePlainText(markdown);
-      expect(text).toContain(`1. ${trickyTitle}\n`);
-      expect(text).toContain('\n   https://example.com/a%20%28b%29?x=1&y=2\n');
+      expect(text).toBe(
+        `${trickyTitle}\nhttps://example.com/a%20%28b%29?x=1&y=2\n${summary}\n\nHalil from FYI`,
+      );
 
       const html = renderIssueHtml(markdown);
       expect(html.match(/<a /g)).toHaveLength(1);

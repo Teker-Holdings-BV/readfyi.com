@@ -5,7 +5,6 @@
  */
 import { Marked, Token, Tokens } from 'marked';
 
-export const INTRO = 'These are worth your read:';
 export const SIGN_OFF = 'Halil from FYI';
 
 /**
@@ -43,24 +42,38 @@ export const markdownLinkUrl = (url: string): string =>
     );
 
 /**
- * The issue body: intro, a numbered list of linked titles in rank order and
- * the sign-off. No trailing newline.
+ * Makes model-written summary text inert as markdown: whitespace collapses to
+ * single spaces and EVERY ASCII punctuation character is backslash-escaped
+ * (CommonMark allows escaping any of them). That neutralises links, GFM
+ * autolinks (http, www, email), emphasis, HTML, entities and block markers such
+ * as headings, list items, blockquotes, tables and setext underlines.
+ */
+export const escapeMarkdownSummary = (text: string): string =>
+  text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[!-/:-@[-`{-~]/g, (char) => `\\${char}`);
+
+/**
+ * The issue body: per article, in rank order, a bold linked title and (when
+ * there is a summary) the summary on the next line, a blank line between
+ * articles, then the sign-off. No intro, no list, no trailing newline. The
+ * trailing backslash is a CommonMark hard break, so the title sits on its own
+ * line inside the same paragraph.
  */
 export const buildIssueMarkdown = (
-  articles: { title: string; url: string }[],
-): string =>
-  [
-    INTRO,
-    '',
-    ...articles.map((article, i) => {
-      const url = markdownLinkUrl(article.url);
-      const text =
-        escapeMarkdownText(article.title) || escapeMarkdownText(article.url);
-      return `${i + 1}. [${text}](${url})`;
-    }),
-    '',
-    SIGN_OFF,
-  ].join('\n');
+  articles: { title: string; url: string; summary?: string }[],
+): string => {
+  const blocks = articles.map((article) => {
+    const url = markdownLinkUrl(article.url);
+    const text =
+      escapeMarkdownText(article.title) || escapeMarkdownText(article.url);
+    const titleLine = `**[${text}](${url})**`;
+    const summary = escapeMarkdownSummary(article.summary ?? '');
+    return summary ? `${titleLine}\\\n${summary}` : titleLine;
+  });
+  return [...blocks, SIGN_OFF].join('\n\n');
+};
 
 /** The UTC calendar day of `now` as 'YYYY-MM-DD'. */
 export const issueDateFor = (now: Date): string =>
@@ -97,7 +110,8 @@ export const escapeHtml = (value: string): string =>
 
 /**
  * Markdown renderer for email. marked does not sanitize, and the markdown can
- * be hand-edited, so everything but p/ol/li/a is neutralised:
+ * be hand-edited, so everything but p/ol/li/a/strong/br is neutralised
+ * (generated issues use only p, a, strong and br):
  *   - raw HTML (block and inline both go through `html`) is escaped text
  *   - links become anchors only for http(s) URLs
  *   - images never become <img>
@@ -122,7 +136,7 @@ const marked = new Marked({
   },
 });
 
-/** Renders issue markdown to minimal email HTML (p, ol, li, a only). */
+/** Renders issue markdown to minimal email HTML (p, a, strong, br; ol/li for old issues). */
 export const renderIssueHtml = (markdown: string): string =>
   marked.parse(markdown, { async: false });
 
@@ -158,7 +172,23 @@ const firstLinkHref = (tokens: Token[] | undefined): string | undefined => {
 };
 
 /**
- * Renders issue markdown to plain text: paragraphs as-is, list items as
+ * An article block is a paragraph that starts with a bold link: the title,
+ * the link URL on the next line and, after the hard break, the summary.
+ */
+const articleBlockText = (tokens: Token[] | undefined): string | undefined => {
+  const [first, ...rest] = tokens ?? [];
+  if (first?.type !== 'strong') return undefined;
+  const href = firstLinkHref((first as Tokens.Strong).tokens);
+  if (!href) return undefined;
+  const title = inlineText((first as Tokens.Strong).tokens).trim();
+  const afterBreak = rest[0]?.type === 'br' ? rest.slice(1) : [];
+  const summary = inlineText(afterBreak).trim();
+  return `${title}\n${href}${summary ? `\n${summary}` : ''}`;
+};
+
+/**
+ * Renders issue markdown to plain text: an article block as title, URL and
+ * summary lines; other paragraphs as-is; list items (old issues) as
  * "1. Title" with the link URL indented on the next line.
  */
 export const renderIssuePlainText = (markdown: string): string => {
@@ -168,8 +198,13 @@ export const renderIssuePlainText = (markdown: string): string => {
       case 'space':
         break;
       case 'paragraph':
+        blocks.push(
+          articleBlockText((token as Tokens.Paragraph).tokens) ??
+            inlineText((token as Tokens.Paragraph).tokens),
+        );
+        break;
       case 'heading':
-        blocks.push(inlineText((token as Tokens.Paragraph).tokens));
+        blocks.push(inlineText((token as Tokens.Heading).tokens));
         break;
       case 'list': {
         const list = token as Tokens.List;
