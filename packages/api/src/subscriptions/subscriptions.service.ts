@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NewsletterEnum, SubscriptionProps } from '@readfyi/shared';
+import {
+  NewsletterEnum,
+  SubscriberMetrics,
+  SubscriptionProps,
+  UNKNOWN_TIMEZONE,
+} from '@readfyi/shared';
 import { SubscribersService } from 'src/subscribers/subscribers.service';
 import { SubscriptionsEntity } from './subscriptions.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -51,9 +56,31 @@ export class SubscriptionsService {
     }));
   }
 
-  /** Every subscription row ever created, soft-deleted ones included. */
-  async countAll(): Promise<number> {
-    return this.subscriptionsRepository.count({ withDeleted: true });
+  /**
+   * Counts every subscription row, including deleted ones, grouped by the
+   * subscriber's IANA timezone. Rows without a timezone count under
+   * UNKNOWN_TIMEZONE, so the timezone counts add up to the total.
+   */
+  async countByTimezone(): Promise<SubscriberMetrics> {
+    const rows: { timezone: string | null; count: string }[] =
+      await this.subscriptionsRepository
+        .createQueryBuilder('subscription')
+        .withDeleted()
+        .innerJoin('subscription.subscriber', 'subscriber')
+        .select('subscriber.timezone', 'timezone')
+        .addSelect('COUNT(*)', 'count')
+        .groupBy('subscriber.timezone')
+        .getRawMany();
+
+    const timezones: Record<string, number> = {};
+    let total = 0;
+    for (const row of rows) {
+      const count = Number(row.count);
+      const key = row.timezone ?? UNKNOWN_TIMEZONE;
+      timezones[key] = (timezones[key] ?? 0) + count;
+      total += count;
+    }
+    return { total, timezones };
   }
 
   async findBySubscriberUuid(

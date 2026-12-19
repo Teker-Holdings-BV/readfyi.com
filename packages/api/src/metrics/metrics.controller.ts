@@ -8,6 +8,6 @@ export class MetricsController {
 
   @Get()
   async getMetrics(): Promise<MetricsResponse> {
-    return { subscribers: await this.subscriptionsService.countAll() };
+    return { subscribers: await this.subscriptionsService.countByTimezone() };
   }
 }
