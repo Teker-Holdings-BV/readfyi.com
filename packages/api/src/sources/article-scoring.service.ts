@@ -14,8 +14,10 @@ import { ArticleScoresEntity } from './article-scores.entity';
 import {
   buildScoringQuestions,
   buildScoringState,
+  clickAppealQuestionId,
   JEV_MODEL,
   relevanceQuestionId,
+  toClickAppeal,
   toRelevance,
   toValue,
   valueQuestionId,
@@ -202,12 +204,14 @@ export class ArticleScoringService {
         : undefined;
     };
     for (const newsletter of missing) {
-      // Both scores are needed to rank an article, so store both or neither.
+      // A new row always has all three scores: store all or none, and a
+      // missing one is retried on the next run.
       const relevance = scoreAnswer(relevanceQuestionId(newsletter));
       const value = scoreAnswer(valueQuestionId(newsletter));
-      if (!relevance || !value) {
+      const clickAppeal = scoreAnswer(clickAppealQuestionId(newsletter));
+      if (!relevance || !value || !clickAppeal) {
         this.logger.warn(
-          `No valid "${newsletter}" relevance and value returned for ${article.url}; leaving it unscored.`,
+          `No valid "${newsletter}" relevance, value and click appeal returned for ${article.url}; leaving it unscored.`,
         );
         continue;
       }
@@ -220,6 +224,9 @@ export class ArticleScoringService {
         value: toValue(value.score),
         valueConfidence: value.confidence,
         valueProbabilities: { ...value.probabilities },
+        clickAppeal: toClickAppeal(clickAppeal.score),
+        clickAppealConfidence: clickAppeal.confidence,
+        clickAppealProbabilities: { ...clickAppeal.probabilities },
         model: result.model,
         scoredAt,
       });

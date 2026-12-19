@@ -36,9 +36,9 @@ flowchart TD
             JX["Log an error and score nothing"]
             J1["Find articles missing an article_scores row<br/>for any active newsletter"]
             AV[["NEWSLETTER_AVATARS<br/>@readfyi/shared"]]
-            J2["ONE Jev request per article, with limited concurrency<br/>state: title, source, content (first ~4,000 chars)<br/>questions per missing newsletter:<br/>relevance Score (avatar, 10 levels)<br/>value Score (reader level, 10 levels: 101 → exceptional)"]
+            J2["ONE Jev request per article, with limited concurrency<br/>state: title, source, content (first ~4,000 chars)<br/>questions per missing newsletter:<br/>relevance Score (avatar, 10 levels)<br/>value Score (reader level, 10 levels: 101 → exceptional)<br/>clickAppeal Score (title pull in an inbox, 10 levels: no pull → irresistible)"]
             JEV(["TypeSafe Jev API<br/>POST /v1/systemone · jev-latest"])
-            J3[("INSERT INTO article_scores<br/>relevance and value = score / 9 × 100 (not rounded)<br/>plus confidence, probabilities, model")]
+            J3[("INSERT INTO article_scores<br/>relevance, value and clickAppeal = score / 9 × 100 (not rounded)<br/>plus confidence, probabilities, model")]
             J4["A failed article stays unscored<br/>and is retried on the next run"]
             J0 -- yes --> J1 --> J2 --> J3
             J0 -- no --> JX
@@ -97,6 +97,7 @@ flowchart TD
 ## Notes
 
 - **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A second Prepare run that starts while one is still running is skipped.
+- **clickAppeal is stored, not used yet:** it does not affect ranking. It is meant for picking the most clickable picks of an issue later (e.g. for the subject line). Rows scored before it was added have NULL and are not rescored.
 - **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The title (e.g. `Saturday, December 19, 2026`) is computed in UTC, so it always matches the day in the public URL.
 - **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running Draft (or Prepare) overwrites an unsent issue, including manual edits. A sent issue is never touched.
 - **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` after sending at least one email.
