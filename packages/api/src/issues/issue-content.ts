@@ -5,7 +5,9 @@
  */
 import { Marked, Token, Tokens } from 'marked';
 
-export const SIGN_OFF = 'Halil from FYI';
+/** Sign-off at the end of every issue; "Halil" links to Halil's LinkedIn profile. */
+export const SIGN_OFF =
+  '[Halil](https://www.linkedin.com/in/halil-teker) from FYI';
 
 /**
  * Makes feed text safe to use as markdown link text: whitespace (including
