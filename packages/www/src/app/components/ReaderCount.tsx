@@ -48,7 +48,7 @@ const prefersReducedMotion = () =>
 /** "Join 1,234 readers" with the count from GET /metrics. */
 const ReaderCount: React.FC = () => {
   const { metrics, isFetching } = useMetrics();
-  const target = metrics?.subscribers;
+  const target = metrics?.subscribers.total;
   const value = useCountUp(target);
 
   // A failed request or an empty list reads better as the old wording.

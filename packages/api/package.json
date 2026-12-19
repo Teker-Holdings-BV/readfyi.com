@@ -23,6 +23,7 @@
     "pipeline:score": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts score",
     "pipeline:draft": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts draft",
     "pipeline:send": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts send",
+    "seed": "ts-node -r tsconfig-paths/register src/scripts/seed-subscribers.ts",
     "migration:run": "npx typeorm migration:run -d ./dist/typeorm.config.js",
     "migration:run:dev": "node ./src/db/migrations/run-migrations.ts",
     "migration:generate": "npx typeorm migration:generate -d ./dist/typeorm.config.js ./src/db/migrations/migration",
