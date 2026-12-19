@@ -1,7 +1,9 @@
 /**
  * Pure helpers for the content of a newsletter issue: building the markdown
- * body from ranked articles and the UTC issue day + title.
+ * body from ranked articles, the UTC issue day + title, and rendering the
+ * stored markdown to email HTML and plain text.
  */
+import { Marked, Token, Tokens } from 'marked';
 
 export const INTRO = 'These are worth your read:';
 export const SIGN_OFF = 'Halil from FYI';
@@ -84,3 +86,110 @@ export const isIssueDate = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   issueDateFor(new Date(`${value}T00:00:00Z`)) === value;
+
+export const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
+ * Markdown renderer for email. marked does not sanitize, and the markdown can
+ * be hand-edited, so everything but p/ol/li/a is neutralised:
+ *   - raw HTML (block and inline both go through `html`) is escaped text
+ *   - links become anchors only for http(s) URLs
+ *   - images never become <img>
+ */
+const marked = new Marked({
+  gfm: true,
+  breaks: false,
+  async: false,
+  renderer: {
+    html(token: Tokens.HTML | Tokens.Tag) {
+      return escapeHtml(token.text);
+    },
+    link(token: Tokens.Link) {
+      const text = this.parser.parseInline(token.tokens);
+      return /^https?:\/\//i.test(token.href)
+        ? `<a href="${escapeHtml(token.href)}">${text}</a>`
+        : text;
+    },
+    image(token: Tokens.Image) {
+      return escapeHtml(token.text);
+    },
+  },
+});
+
+/** Renders issue markdown to minimal email HTML (p, ol, li, a only). */
+export const renderIssueHtml = (markdown: string): string =>
+  marked.parse(markdown, { async: false });
+
+/** Plain text of inline tokens; link URLs are not included. */
+const inlineText = (tokens: Token[] | undefined): string =>
+  (tokens ?? [])
+    .map((token) => {
+      switch (token.type) {
+        case 'link':
+        case 'strong':
+        case 'em':
+        case 'del':
+          return inlineText((token as Tokens.Link).tokens);
+        case 'br':
+          return ' ';
+        case 'text':
+          return 'tokens' in token && token.tokens
+            ? inlineText(token.tokens)
+            : (token as Tokens.Text).text;
+        default:
+          return 'text' in token ? String(token.text) : token.raw;
+      }
+    })
+    .join('');
+
+const firstLinkHref = (tokens: Token[] | undefined): string | undefined => {
+  for (const token of tokens ?? []) {
+    if (token.type === 'link') return (token as Tokens.Link).href;
+    const nested = 'tokens' in token ? firstLinkHref(token.tokens) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+};
+
+/**
+ * Renders issue markdown to plain text: paragraphs as-is, list items as
+ * "1. Title" with the link URL indented on the next line.
+ */
+export const renderIssuePlainText = (markdown: string): string => {
+  const blocks: string[] = [];
+  for (const token of marked.lexer(markdown)) {
+    switch (token.type) {
+      case 'space':
+        break;
+      case 'paragraph':
+      case 'heading':
+        blocks.push(inlineText((token as Tokens.Paragraph).tokens));
+        break;
+      case 'list': {
+        const list = token as Tokens.List;
+        const start = typeof list.start === 'number' ? list.start : 1;
+        blocks.push(
+          list.items
+            .map((item, i) => {
+              const href = firstLinkHref(item.tokens);
+              return (
+                `${start + i}. ${inlineText(item.tokens).trim()}` +
+                (href ? `\n   ${href}` : '')
+              );
+            })
+            .join('\n'),
+        );
+        break;
+      }
+      default:
+        blocks.push(token.raw.trim());
+    }
+  }
+  return blocks.join('\n\n');
+};

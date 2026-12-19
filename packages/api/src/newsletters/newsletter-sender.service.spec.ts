@@ -2,8 +2,9 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NewsletterEnum } from '@readfyi/shared';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
-import { RankedArticle } from 'src/sources/article-ranking';
-import { ArticlesService } from 'src/sources/articles.service';
+import { buildIssueMarkdown } from 'src/issues/issue-content';
+import { IssuesEntity } from 'src/issues/issues.entity';
+import { IssuesService } from 'src/issues/issues.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { NewsletterSenderService } from './newsletter-sender.service';
 
@@ -21,14 +22,26 @@ const recipientsByNewsletter: Record<
   ],
 };
 
-type EmailArticle = Pick<RankedArticle, 'url' | 'title'>;
-
-const article = (n: number, title = `Article ${n}`): EmailArticle => ({
+const article = (n: number, title = `Article ${n}`) => ({
   title,
   url: `https://example.com/${n}`,
 });
 
 const articles = Array.from({ length: 10 }, (_, i) => article(i + 1));
+
+const issueFor = (
+  newsletter: NewsletterEnum,
+  overrides: Partial<IssuesEntity> = {},
+) =>
+  ({
+    uuid: `issue-${newsletter}`,
+    newsletter,
+    issueDate: '2026-12-19',
+    title: 'Saturday, December 19, 2026',
+    markdown: buildIssueMarkdown(articles),
+    sentAt: null,
+    ...overrides,
+  }) as IssuesEntity;
 
 const baseConfig: Record<string, string | undefined> = {
   API_HOST: 'https://api.readfyi.com',
@@ -40,7 +53,8 @@ describe('NewsletterSenderService', () => {
   const originalEnv = process.env.NODE_ENV;
   let send: jest.Mock;
   let findActiveRecipients: jest.Mock;
-  let findTopForNewsletter: jest.Mock;
+  let findForDay: jest.Mock;
+  let markSent: jest.Mock;
   let logError: jest.SpyInstance;
   let config: Record<string, string | undefined>;
   let service: NewsletterSenderService;
@@ -60,12 +74,15 @@ describe('NewsletterSenderService', () => {
     findActiveRecipients = jest.fn((n: NewsletterEnum) =>
       Promise.resolve(recipientsByNewsletter[n]),
     );
-    findTopForNewsletter = jest.fn().mockResolvedValue(articles);
+    findForDay = jest.fn((newsletter: NewsletterEnum) =>
+      Promise.resolve(issueFor(newsletter)),
+    );
+    markSent = jest.fn().mockResolvedValue(undefined);
     service = new NewsletterSenderService(
       { get: (key: string) => config[key] } as unknown as ConfigService,
       { findActiveRecipients } as unknown as SubscriptionsService,
       { send } as unknown as EmailService,
-      { findTopForNewsletter } as unknown as ArticlesService,
+      { findForDay, markSent } as unknown as IssuesService,
     );
   });
 
@@ -88,10 +105,10 @@ describe('NewsletterSenderService', () => {
     expect(options.timeZone).toBe('Europe/Amsterdam');
   });
 
-  it('uses the send date in Amsterdam time as the subject', async () => {
-    // 23:30 UTC on Nov 16 is already Nov 17 in Amsterdam.
+  it("uses the issue title as the subject and looks up the UTC day's issue", async () => {
+    // 23:30 UTC on Dec 19 is already Dec 20 in Amsterdam: the issue day is UTC.
     jest.useFakeTimers({
-      now: new Date('2026-11-16T23:30:00Z'),
+      now: new Date('2026-12-19T23:30:00Z'),
       advanceTimers: true,
     });
     try {
@@ -100,8 +117,11 @@ describe('NewsletterSenderService', () => {
       jest.useRealTimers();
     }
 
+    for (const newsletter of Object.values(NewsletterEnum)) {
+      expect(findForDay).toHaveBeenCalledWith(newsletter, '2026-12-19');
+    }
     const subjects = new Set(sentEmails().map((e) => e.subject));
-    expect([...subjects]).toEqual(['Tuesday, November 17, 2026']);
+    expect([...subjects]).toEqual(['Saturday, December 19, 2026']);
   });
 
   it('sends every newsletter to its own active subscribers', async () => {
@@ -139,14 +159,6 @@ describe('NewsletterSenderService', () => {
     ]);
   });
 
-  it("takes each newsletter's top 10 ranked articles", async () => {
-    await service.sendNewsletters();
-
-    for (const newsletter of Object.values(NewsletterEnum)) {
-      expect(findTopForNewsletter).toHaveBeenCalledWith(newsletter, 10);
-    }
-  });
-
   it('never puts more than one recipient on an email', async () => {
     await service.sendNewsletters();
     for (const email of sentEmails()) {
@@ -156,92 +168,145 @@ describe('NewsletterSenderService', () => {
     }
   });
 
-  it('sends an ordered list of 10 linked articles between the intro and sign-off', async () => {
+  it('sends the rendered issue followed by the unsubscribe footer', async () => {
     await service.sendNewsletters();
     const email = sentEmails()[0];
 
-    expect(findTopForNewsletter).toHaveBeenCalledWith(
-      NewsletterEnum.Marketer,
-      10,
-    );
     expect(email.htmlBody).toMatch(
-      /^<p>These are worth your read today:<\/p><ol>(<li><a href="[^"]+">[^<]+<\/a><\/li>){10}<\/ol><p>Halil from FYI<\/p>/,
+      /^<p>These are worth your read:<\/p>\n<ol>\n(<li><a href="[^"]+">[^<]+<\/a><\/li>\n){10}<\/ol>\n<p>Halil from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
     );
     expect(email.htmlBody).toContain(
       '<li><a href="https://example.com/1">Article 1</a></li>',
     );
     expect(email.plainTextContent).toMatch(
-      /^These are worth your read today:\n\n1\. Article 1\n {3}https:\/\/example\.com\/1\n/,
+      /^These are worth your read:\n\n1\. Article 1\n {3}https:\/\/example\.com\/1\n/,
     );
     expect(email.plainTextContent).toContain(
-      '10. Article 10\n   https://example.com/10\n\nHalil from FYI\n',
+      '10. Article 10\n   https://example.com/10\n\nHalil from FYI\n\n--\nYou receive this because you subscribed to FYI: AI.\nUnsubscribe or manage your subscriptions: https://readfyi.com/manage-subscriptions?token=uuid-1\n',
     );
   });
 
-  it('ranks the articles once per newsletter, so every recipient gets the same issue', async () => {
+  it('renders once per newsletter, so every recipient gets the same issue', async () => {
     await service.sendNewsletters();
 
-    expect(findTopForNewsletter).toHaveBeenCalledTimes(3);
     const [first, second] = sentEmails().filter(
       (e) => e.fromName === 'FYI: Marketer',
     );
     expect(first.htmlBody.split('<p style')[0]).toBe(
       second.htmlBody.split('<p style')[0],
     );
+    expect(findForDay).toHaveBeenCalledTimes(3);
   });
 
-  it('escapes HTML in article titles and URLs', async () => {
-    findTopForNewsletter.mockResolvedValue([
-      {
-        ...article(1, 'Ads & <script>alert(1)</script>'),
-        url: 'https://example.com/?a=1&b="x"',
-      },
-    ]);
+  it('escapes raw HTML in the issue markdown', async () => {
+    findForDay.mockImplementation((n: NewsletterEnum) =>
+      Promise.resolve(
+        issueFor(n, {
+          markdown:
+            'Hi <script>alert(1)</script>\n\n1. [Ads & <b>x</b>](https://example.com/?a=1&b=2)',
+        }),
+      ),
+    );
     await service.sendNewsletters();
     const { htmlBody } = sentEmails()[0];
 
+    expect(htmlBody).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(htmlBody).not.toContain('<script');
     expect(htmlBody).toContain(
-      '<a href="https://example.com/?a=1&amp;b=&quot;x&quot;">Ads &amp; &lt;script&gt;alert(1)&lt;/script&gt;</a>',
+      '<a href="https://example.com/?a=1&amp;b=2">Ads &amp; &lt;b&gt;x&lt;/b&gt;</a>',
     );
-    expect(htmlBody).not.toContain('<script>');
   });
 
-  it('does not send when no scored articles could be found', async () => {
-    findTopForNewsletter.mockResolvedValue([]);
+  it('does not send a newsletter without an issue for today', async () => {
+    findForDay.mockImplementation((n: NewsletterEnum) =>
+      Promise.resolve(n === NewsletterEnum.AI ? null : issueFor(n)),
+    );
     const summaries = await service.sendNewsletters();
 
-    expect(send).not.toHaveBeenCalled();
-    for (const newsletter of Object.values(NewsletterEnum)) {
-      expect(logError).toHaveBeenCalledWith(
-        expect.stringContaining(`"${newsletter}"`),
-      );
-    }
-    expect(summaries.map((s) => [s.recipients, s.sent])).toEqual([
-      [1, 0],
-      [1, 0],
-      [2, 0],
-    ]);
-  });
-
-  it('still sends the other newsletters when one has no articles', async () => {
-    findTopForNewsletter.mockImplementation((n: NewsletterEnum) =>
-      Promise.resolve(n === NewsletterEnum.AI ? [] : articles),
+    expect(logError).toHaveBeenCalledWith(
+      expect.stringContaining(`"${NewsletterEnum.AI}"`),
     );
-    await service.sendNewsletters();
-
     expect(sentEmails().map((e) => e.fromName)).toEqual([
       'FYI: Founder',
       'FYI: Marketer',
       'FYI: Marketer',
     ]);
+    expect(summaries[0]).toMatchObject({ sent: 0, skipped: 'no-issue' });
+    expect(markSent).not.toHaveBeenCalledWith(`issue-${NewsletterEnum.AI}`);
+    expect(markSent).toHaveBeenCalledTimes(2);
   });
 
-  it('does not look up articles when there are no subscribers', async () => {
-    findActiveRecipients.mockResolvedValue([]);
+  it('skips an issue that was already sent', async () => {
+    findForDay.mockImplementation((n: NewsletterEnum) =>
+      Promise.resolve(
+        issueFor(n, {
+          sentAt: n === NewsletterEnum.Founder ? new Date() : null,
+        }),
+      ),
+    );
+    const summaries = await service.sendNewsletters();
+
+    expect(sentEmails().map((e) => e.fromName)).toEqual([
+      'FYI: AI',
+      'FYI: Marketer',
+      'FYI: Marketer',
+    ]);
+    expect(summaries[1]).toMatchObject({ sent: 0, skipped: 'already-sent' });
+    expect(markSent).not.toHaveBeenCalledWith(
+      `issue-${NewsletterEnum.Founder}`,
+    );
+  });
+
+  it('marks each issue as sent once, after sending it', async () => {
     await service.sendNewsletters();
 
-    expect(findTopForNewsletter).not.toHaveBeenCalled();
+    expect(markSent.mock.calls).toEqual([
+      ['issue-ai'],
+      ['issue-founder'],
+      ['issue-marketer'],
+    ]);
+  });
+
+  it('marks the issue as sent when an account-level error stops the run midway', async () => {
+    send
+      .mockResolvedValueOnce({ messageId: 'id' }) // ai
+      .mockResolvedValueOnce({ messageId: 'id' }) // founder
+      .mockResolvedValueOnce({ messageId: 'id' }) // marketer #1
+      .mockRejectedValueOnce(
+        Object.assign(new Error('x'), { name: 'SendingPausedException' }),
+      );
+    const summaries = await service.sendNewsletters();
+
+    expect(summaries[2]).toMatchObject({ sent: 1, failed: 1, stopped: true });
+    expect(markSent).toHaveBeenCalledWith('issue-marketer');
+  });
+
+  it('does not mark the issue as sent when every send failed', async () => {
+    send.mockRejectedValue(
+      Object.assign(new Error('bad'), { name: 'MessageRejected' }),
+    );
+    await service.sendNewsletters();
+
+    expect(markSent).not.toHaveBeenCalled();
+  });
+
+  it('still returns the summary when marking the issue as sent fails', async () => {
+    markSent.mockRejectedValue(new Error('db down'));
+    const summaries = await service.sendNewsletters();
+
+    expect(summaries.map((s) => s.sent)).toEqual([1, 1, 2]);
+    expect(logError).toHaveBeenCalledWith(
+      expect.stringContaining('could not mark'),
+    );
+  });
+
+  it('does not look up an issue when there are no subscribers', async () => {
+    findActiveRecipients.mockResolvedValue([]);
+    const summaries = await service.sendNewsletters();
+
+    expect(findForDay).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+    expect(summaries[0]).toMatchObject({ skipped: 'no-subscribers' });
   });
 
   it('adds a personal unsubscribe link and one-click headers', async () => {
