@@ -56,8 +56,8 @@ flowchart TD
     subgraph SEND["12:00 Send job · NewsletterSenderService.sendNewsletters"]
         N0["For each newsletter in NewsletterEnum"]
         N1["Load active subscribers<br/>none → skip this newsletter"]
-        N2["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter,<br/>age = publishedAt ?? scrapedAt, at most 48h old"]
-        N3["rank = relevance × 0.5^(ageMinutes / 2880)<br/>sort by rank, newer first on a tie; take the top 10"]
+        N2["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter AND scraped in the last 24h<br/>(each article is eligible for exactly one issue)"]
+        N3["rank = relevance × 0.5^(ageMinutes / 2880)<br/>age = publishedAt ?? scrapedAt<br/>sort by rank, newer first on a tie; take the top 10"]
         N4{"Any articles?"}
         N5["Send via SES, about 14 per second<br/>one-click unsubscribe headers"]
         N6["Log an error and skip this newsletter"]
@@ -74,5 +74,5 @@ flowchart TD
 
 - **Independent sub-pipelines:** Prepare runs Scrape, Cleanup and Score in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed. A second Prepare run that starts while one is still running is skipped.
 - **Adding a newsletter:** add it to `NewsletterEnum` and add its avatar to `NEWSLETTER_AVATARS`. No migration is needed. Existing articles have no score row for the new newsletter, so the next Prepare run scores them.
-- **Repeats are allowed:** sent articles are not tracked. An article can appear in consecutive issues while it's under 48h old.
+- **No repeats, without tracking:** Send only considers articles scraped in the last 24h, i.e. by the latest Prepare run. Each URL is scraped once, so every article is eligible for exactly one issue. Sent articles are not stored. Articles published between 10:00 and 12:00 are first scraped the next morning, so they still get their one chance.
 - **No random fallback:** if scoring fails, Send uses only what was already scored, and a newsletter with nothing scored is skipped.

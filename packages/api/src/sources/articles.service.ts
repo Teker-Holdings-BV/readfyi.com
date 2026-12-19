@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
 import { Repository } from 'typeorm';
 import {
-  CANDIDATE_MAX_AGE_MINUTES,
+  CANDIDATE_MAX_SCRAPE_AGE_MINUTES,
   RankCandidate,
   rankArticles,
   RankedArticle,
@@ -36,8 +36,9 @@ export class ArticlesService {
   ) {}
 
   /**
-   * The `count` best scored articles for a newsletter: scored for it and at
-   * most 48 hours old, ranked by relevance with recency decay. Returns fewer
+   * The `count` best scored articles for a newsletter: scored for it and
+   * scraped in the last 24 hours (so no article is sent twice), ranked by
+   * relevance with recency decay. Returns fewer
    * (or none) when there aren't enough. Never falls back to unscored or
    * random articles.
    */
@@ -46,7 +47,9 @@ export class ArticlesService {
     count: number,
     now = new Date(),
   ): Promise<RankedArticle[]> {
-    const cutoff = new Date(now.getTime() - CANDIDATE_MAX_AGE_MINUTES * 60_000);
+    const cutoff = new Date(
+      now.getTime() - CANDIDATE_MAX_SCRAPE_AGE_MINUTES * 60_000,
+    );
     const rows = await this.scores
       .createQueryBuilder('score')
       .innerJoin('score.article', 'article')
@@ -58,9 +61,7 @@ export class ArticlesService {
       .addSelect('article.publishedAt', 'publishedAt')
       .addSelect('article.scrapedAt', 'scrapedAt')
       .where('score.newsletter = :newsletter', { newsletter })
-      .andWhere('COALESCE(article.publishedAt, article.scrapedAt) >= :cutoff', {
-        cutoff,
-      })
+      .andWhere('article.scrapedAt >= :cutoff', { cutoff })
       .getRawMany<CandidateRow>();
 
     const candidates: RankCandidate[] = rows.map((row) => ({

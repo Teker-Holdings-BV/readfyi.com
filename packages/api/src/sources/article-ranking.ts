@@ -1,5 +1,9 @@
-/** Articles older than this (by publishedAt, else scrapedAt) are not sent. */
-export const CANDIDATE_MAX_AGE_MINUTES = 2880;
+/**
+ * Only articles scraped this recently are candidates. With one Prepare run
+ * and one Send per day, each article is eligible for exactly one issue, so
+ * issues never repeat yesterday's articles.
+ */
+export const CANDIDATE_MAX_SCRAPE_AGE_MINUTES = 1440;
 
 /** Relevance halves every 48 hours of article age. */
 export const RECENCY_HALF_LIFE_MINUTES = 2880;
@@ -23,9 +27,9 @@ export interface RankedArticle extends RankCandidate {
 const MS_PER_MINUTE = 60_000;
 
 /**
- * Ranks candidates by relevance x 0.5^(ageMinutes / 2880) and drops the ones
- * older than 48 hours. Age is measured from publishedAt, or scrapedAt when
- * the article has no date. Ties go to the newer article. There is no minimum
+ * Ranks candidates by relevance x 0.5^(ageMinutes / 2880). Age is measured
+ * from publishedAt, or scrapedAt when the article has no date. Which articles
+ * are candidates is decided by the caller (see CANDIDATE_MAX_SCRAPE_AGE_MINUTES). Ties go to the newer article. There is no minimum
  * relevance and no per-source cap.
  */
 export function rankArticles(
@@ -36,7 +40,6 @@ export function rankArticles(
   for (const candidate of candidates) {
     const published = candidate.publishedAt ?? candidate.scrapedAt;
     const rawAge = (now.getTime() - published.getTime()) / MS_PER_MINUTE;
-    if (rawAge > CANDIDATE_MAX_AGE_MINUTES) continue;
     // A future-dated item must not rank above its relevance.
     const ageMinutes = Math.max(0, rawAge);
     ranked.push({
