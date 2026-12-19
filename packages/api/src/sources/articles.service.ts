@@ -8,6 +8,7 @@ import {
   rankArticles,
   RankedArticle,
 } from './article-ranking';
+import { SCORING_CONTENT_MAX_CHARS } from './article-scoring';
 import { ArticleScoresEntity } from './article-scores.entity';
 import { ArticlesEntity } from './articles.entity';
 
@@ -21,6 +22,8 @@ interface CandidateRow {
   source: string;
   relevance: number;
   value: number;
+  clickAppeal: number | string | null;
+  content: string | null;
   publishedAt: Date | null;
   scrapedAt: Date;
 }
@@ -40,7 +43,9 @@ export class ArticlesService {
    * The `count` best scored articles for a newsletter. Used by the Draft step
    * (IssuesService.draftIssues): scored for it and
    * scraped in the last 24 hours (so no article lands in two issues), ranked by
-   * relevance × value with recency decay. Returns fewer
+   * relevance × value with recency decay. Each article also carries its
+   * click-appeal score (null when unscored) and the first characters of its
+   * content, which the issue writer needs. Returns fewer
    * (or none) when there aren't enough. Never falls back to unscored or
    * random articles.
    */
@@ -61,6 +66,12 @@ export class ArticlesService {
       .addSelect('article.source', 'source')
       .addSelect('score.relevance', 'relevance')
       .addSelect('score.value', 'value')
+      .addSelect('score.clickAppeal', 'clickAppeal')
+      // Only the part the writer sends to Claude, not the whole feed text.
+      .addSelect(
+        `LEFT(article.content, ${SCORING_CONTENT_MAX_CHARS + 1})`,
+        'content',
+      )
       .addSelect('article.publishedAt', 'publishedAt')
       .addSelect('article.scrapedAt', 'scrapedAt')
       .where('score.newsletter = :newsletter', { newsletter })
@@ -71,6 +82,8 @@ export class ArticlesService {
       ...row,
       relevance: Number(row.relevance),
       value: Number(row.value),
+      clickAppeal: row.clickAppeal === null ? null : Number(row.clickAppeal),
+      content: row.content ?? '',
     }));
     const top = rankArticles(candidates, now).slice(0, count);
     this.logger.log(
