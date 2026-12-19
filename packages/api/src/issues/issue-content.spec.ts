@@ -7,6 +7,8 @@ import {
   issueDateFor,
   markdownLinkUrl,
   renderIssueHtml,
+  readTimeMinutes,
+  READ_TIME_CHARS_PER_MINUTE,
   renderIssuePlainText,
 } from './issue-content';
 
@@ -27,7 +29,7 @@ describe('issue-content', () => {
           },
         ]),
       ).toBe(
-        '**[Article 1](https://example.com/1)**\\\nSum 1\\.\n\n**[Article 2](https://example.com/2)**\\\nSum 2\n\nHalil from FYI',
+        '**[Article 1](https://example.com/1)**\\\nSum 1\\.\n\n**[Article 2](https://example.com/2)**\\\nSum 2\n\n[Halil](https://www.linkedin.com/in/halil-teker) from FYI',
       );
     });
 
@@ -46,7 +48,7 @@ describe('issue-content', () => {
           { title: 'Article 2', url: 'https://example.com/2' },
         ]),
       ).toBe(
-        '**[Article 1](https://example.com/1)**\n\n**[Article 2](https://example.com/2)**\n\nHalil from FYI',
+        '**[Article 1](https://example.com/1)**\n\n**[Article 2](https://example.com/2)**\n\n[Halil](https://www.linkedin.com/in/halil-teker) from FYI',
       );
     });
 
@@ -140,7 +142,9 @@ describe('issue-content', () => {
       expect(html).toContain(
         '<p><strong><a href="https://example.com/1">Article 1</a></strong><br>First summary.</p>',
       );
-      expect(html).toContain('<p>Halil from FYI</p>');
+      expect(html).toContain(
+        '<p><a href="https://www.linkedin.com/in/halil-teker">Halil</a> from FYI</p>',
+      );
       expect(html).not.toMatch(/<ol|<li|style=|<img|<script/);
     });
 
@@ -165,7 +169,7 @@ describe('issue-content', () => {
         ]),
       );
 
-      expect(html.match(/<a /g)).toHaveLength(1);
+      expect(html.match(/<a /g)).toHaveLength(2); // the article + the sign-off
       expect(html).not.toMatch(/<img|<script|<h1|<li|<ul/);
       expect(html).toContain('&lt;img');
       expect(html).toContain('www.evil.test');
@@ -210,7 +214,7 @@ describe('issue-content', () => {
       );
 
       const html = renderIssueHtml(markdown);
-      expect(html.match(/<a /g)).toHaveLength(1);
+      expect(html.match(/<a /g)).toHaveLength(2); // the article + the sign-off
       expect(html).toContain('&lt;b&gt;');
       expect(html).not.toContain('<b>');
       expect(html).toContain(
@@ -233,6 +237,37 @@ describe('issue-content', () => {
         'href="javascript',
       );
       expect(renderIssueHtml('![a](https://x/y.png)')).not.toContain('<img');
+    });
+  });
+
+  describe('read time', () => {
+    it('is contentCharsLength / 1400, rounded, at least 1 minute', () => {
+      expect(READ_TIME_CHARS_PER_MINUTE).toBe(1400);
+      expect(readTimeMinutes(0)).toBe(1);
+      expect(readTimeMinutes(267)).toBe(1);
+      expect(readTimeMinutes(2099)).toBe(1);
+      expect(readTimeMinutes(2100)).toBe(2);
+      expect(readTimeMinutes(12134)).toBe(9);
+    });
+
+    it('follows each title in the markdown, HTML and plain text', () => {
+      const markdown = buildIssueMarkdown([
+        {
+          title: 'Article 1',
+          url: 'https://example.com/1',
+          summary: 'Sum 1',
+          contentCharsLength: 4300,
+        },
+      ]);
+      expect(markdown.split('\n')[0]).toBe(
+        '**[Article 1 \\(3 min\\)](https://example.com/1)**\\',
+      );
+      expect(renderIssueHtml(markdown)).toContain(
+        '<strong><a href="https://example.com/1">Article 1 (3 min)</a></strong>',
+      );
+      expect(renderIssuePlainText(markdown)).toMatch(
+        /^Article 1 \(3 min\)\nhttps:\/\/example\.com\/1\nSum 1/,
+      );
     });
   });
 });
