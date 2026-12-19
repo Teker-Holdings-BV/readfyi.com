@@ -8,16 +8,16 @@ import {
   NewsletterEnum,
 } from '@readfyi/shared';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
-import { PIPELINE_TIME_ZONE } from 'src/common/schedule';
+import { PIPELINE_TIME_ZONE, SEND_CRON } from 'src/common/schedule';
 import { RankedArticle } from 'src/sources/article-ranking';
 import { ArticlesService } from 'src/sources/articles.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 /**
- * When the newsletter is sent, in NEWSLETTER_TIME_ZONE.
- * Daily at 12:00.
+ * When the newsletter is sent, in NEWSLETTER_TIME_ZONE. This is the Send job;
+ * see common/schedule.ts for the Prepare job that runs before it.
  */
-export const NEWSLETTER_CRON = '0 12 * * *';
+export const NEWSLETTER_CRON = SEND_CRON;
 export const NEWSLETTER_TIME_ZONE = PIPELINE_TIME_ZONE;
 
 /** Number of articles in each newsletter issue. */

@@ -1,11 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { mapWithConcurrency } from '../common/concurrency';
-import { PIPELINE_TIME_ZONE, SCRAPE_CRON } from '../common/schedule';
 import { ArticlesEntity } from './articles.entity';
-import { ArticlesService } from './articles.service';
 import { FeedItem, fetchFeed, isLinkWorking } from './feed-fetcher';
 import { loadSourceCatalog } from './source-catalog';
 
@@ -21,8 +18,6 @@ export interface ScrapeRunSummary {
   newUrls: number;
   deadLinks: number;
   inserted: number;
-  /** Articles deleted by the cleanup after scraping; null if it failed. */
-  deleted: number | null;
 }
 
 /** Only items published in this window are saved. */
@@ -51,15 +46,13 @@ export class ArticleScraperService {
   constructor(
     @InjectRepository(ArticlesEntity)
     private readonly articles: Repository<ArticlesEntity>,
-    private readonly articlesService: ArticlesService,
   ) {}
 
   /**
    * Reads the source CSV, fetches every enabled free source and stores new,
-   * working-link articles from the last 2 days (plus undated ones). When all
-   * scraping is done, deletes articles scraped more than 30 days ago.
+   * working-link articles from the last 2 days (plus undated ones).
+   * The Scrape step of the Prepare pipeline (see PreparePipelineService).
    */
-  @Cron(SCRAPE_CRON, { name: 'articles-scrape', timeZone: PIPELINE_TIME_ZONE })
   async scrape(): Promise<ScrapeRunSummary> {
     const summary: ScrapeRunSummary = {
       sources: 0,
@@ -69,7 +62,6 @@ export class ArticleScraperService {
       newUrls: 0,
       deadLinks: 0,
       inserted: 0,
-      deleted: null,
     };
     if (this.running) {
       this.logger.warn('Previous scrape run is still in progress; skipping.');
@@ -165,16 +157,8 @@ export class ArticleScraperService {
         summary.inserted += result.identifiers.filter(Boolean).length;
       }
 
-      // Cleanup runs only after all scraping is done. A failure here doesn't
-      // undo the scrape; it is retried on the next run.
-      try {
-        summary.deleted = await this.articlesService.deleteExpiredArticles();
-      } catch (error) {
-        this.logger.error(`Cleanup failed: ${errorMessage(error)}`);
-      }
-
       this.logger.log(
-        `Scrape finished: ${summary.sources} sources (${summary.failedFeeds} failed), ${summary.items} items, ${summary.candidates} candidates, ${summary.newUrls} new, ${summary.deadLinks} dead links, ${summary.inserted} inserted, ${summary.deleted === null ? 'cleanup failed' : `${summary.deleted} expired deleted`}.`,
+        `Scrape finished: ${summary.sources} sources (${summary.failedFeeds} failed), ${summary.items} items, ${summary.candidates} candidates, ${summary.newUrls} new, ${summary.deadLinks} dead links, ${summary.inserted} inserted.`,
       );
       return summary;
     } finally {

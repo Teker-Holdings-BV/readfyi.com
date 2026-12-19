@@ -76,7 +76,7 @@ export class ArticlesService {
 
   /**
    * Deletes articles scraped more than 30 days ago; their scores cascade.
-   * Runs at the end of each scrape (see ArticleScraperService.scrape).
+   * The Cleanup step of the Prepare pipeline (see PreparePipelineService).
    */
   async deleteExpiredArticles(): Promise<number> {
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);

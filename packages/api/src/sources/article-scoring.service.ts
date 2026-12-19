@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
 import {
@@ -11,7 +10,6 @@ import {
 import { Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { mapWithConcurrency } from '../common/concurrency';
-import { PIPELINE_TIME_ZONE, SCORE_CRON } from '../common/schedule';
 import { ArticleScoresEntity } from './article-scores.entity';
 import {
   buildScoringQuestions,
@@ -74,8 +72,8 @@ export class ArticleScoringService {
    * Scores every article that lacks a score for some newsletter: one Jev
    * request per article, with one Score question per missing newsletter.
    * Failed articles stay unscored and are retried on the next run.
+   * The Score step of the Prepare pipeline (see PreparePipelineService).
    */
-  @Cron(SCORE_CRON, { name: 'articles-score', timeZone: PIPELINE_TIME_ZONE })
   async scoreUnscoredArticles(
     options: ScoreOptions = {},
   ): Promise<ScoringRunSummary> {

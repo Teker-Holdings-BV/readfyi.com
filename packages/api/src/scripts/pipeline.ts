@@ -1,9 +1,15 @@
 /**
- * Runs one step of the daily article pipeline by hand.
+ * Runs a daily job, or one sub-pipeline of the Prepare job, by hand.
  *
  * Usage (from packages/api):
- *   npm run pipeline:scrape                  fetch the feeds, store new articles, delete expired ones
- *   npm run pipeline:score [-- --limit N]    score unscored articles with Jev
+ *   npm run pipeline:prepare                 the whole Prepare job:
+ *                                            scrape → cleanup → score
+ *   npm run pipeline:scrape                  Prepare step 1: fetch the feeds
+ *                                            and store new articles
+ *   npm run pipeline:cleanup                 Prepare step 2: delete articles
+ *                                            scraped more than 30 days ago
+ *   npm run pipeline:score [-- --limit N]    Prepare step 3: score unscored
+ *                                            articles with Jev
  *                                            (--limit scores only the N newest)
  *   npm run pipeline:send -- --dry-run       print each newsletter's ranked top
  *                                            10 without sending anything
@@ -27,18 +33,22 @@ import {
 import { ArticleScoringService } from '../sources/article-scoring.service';
 import { ArticleScraperService } from '../sources/article-scraper.service';
 import { ArticlesService } from '../sources/articles.service';
+import { PreparePipelineService } from '../sources/prepare-pipeline.service';
 
-const USAGE = 'Usage: pipeline <scrape | score [--limit N] | send [--dry-run]>';
+const USAGE =
+  'Usage: pipeline <prepare | scrape | cleanup | score [--limit N] | send [--dry-run]>';
 
 type Command =
+  | { step: 'prepare' }
   | { step: 'scrape' }
+  | { step: 'cleanup' }
   | { step: 'score'; limit?: number }
   | { step: 'send'; dryRun: boolean };
 
 /** Returns undefined when the arguments are not valid. */
 function parseArgs(argv: string[]): Command | undefined {
   const [step, ...flags] = argv;
-  if (step === 'scrape') {
+  if (step === 'prepare' || step === 'scrape' || step === 'cleanup') {
     return flags.length === 0 ? { step } : undefined;
   }
   if (step === 'score') {
@@ -83,8 +93,14 @@ async function previewSend(app: INestApplicationContext) {
 
 async function run(app: INestApplicationContext, command: Command) {
   switch (command.step) {
+    case 'prepare':
+      return app.get(PreparePipelineService).prepare();
     case 'scrape':
       return app.get(ArticleScraperService).scrape();
+    case 'cleanup':
+      return {
+        deleted: await app.get(ArticlesService).deleteExpiredArticles(),
+      };
     case 'score':
       return app
         .get(ArticleScoringService)
