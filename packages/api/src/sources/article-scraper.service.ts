@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { mapWithConcurrency } from '../common/concurrency';
-import { ArticlesEntity } from './articles.entity';
+import { ArticlesEntity, contentCharsLength } from './articles.entity';
 import { FeedItem, fetchFeed, isLinkWorking } from './feed-fetcher';
 import { loadSourceCatalog } from './source-catalog';
 
@@ -145,6 +145,7 @@ export class ArticleScraperService {
               url: item.url,
               title: item.title,
               content: item.content,
+              contentCharsLength: contentCharsLength(item.content),
               source: item.source,
               feedUrl: item.feedUrl,
               author: item.author ?? null,
