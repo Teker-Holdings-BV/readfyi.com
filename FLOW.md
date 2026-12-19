@@ -36,9 +36,9 @@ flowchart TD
             JX["Log an error and score nothing"]
             J1["Find articles missing an article_scores row<br/>for any active newsletter"]
             AV[["NEWSLETTER_AVATARS<br/>@readfyi/shared"]]
-            J2["ONE Jev request per article, with limited concurrency<br/>state: title, source, content (first ~4,000 chars)<br/>questions: one Score per missing newsletter<br/>instructions: that newsletter's avatar<br/>criteria: 10 relevance levels"]
+            J2["ONE Jev request per article, with limited concurrency<br/>state: title, source, content (first ~4,000 chars)<br/>questions per missing newsletter:<br/>relevance Score (avatar, 10 levels)<br/>value Score (reader level, 10 levels: 101 → exceptional)"]
             JEV(["TypeSafe Jev API<br/>POST /v1/systemone · jev-latest"])
-            J3[("INSERT INTO article_scores<br/>relevance = score / 9 × 100 (not rounded)<br/>confidence, probabilities, model")]
+            J3[("INSERT INTO article_scores<br/>relevance and value = score / 9 × 100 (not rounded)<br/>plus confidence, probabilities, model")]
             J4["A failed article stays unscored<br/>and is retried on the next run"]
             J0 -- yes --> J1 --> J2 --> J3
             J0 -- no --> JX
@@ -57,7 +57,7 @@ flowchart TD
         N0["For each newsletter in NewsletterEnum"]
         N1["Load active subscribers<br/>none → skip this newsletter"]
         N2["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter AND scraped in the last 24h<br/>(each article is eligible for exactly one issue)"]
-        N3["rank = relevance × 0.5^(ageMinutes / 2880)<br/>age = publishedAt ?? scrapedAt<br/>sort by rank, newer first on a tie; take the top 10"]
+        N3["rank = relevance × value / 100 × 0.5^(ageMinutes / 2880)<br/>age = publishedAt ?? scrapedAt<br/>sort by rank, newer first on a tie; take the top 10"]
         N4{"Any articles?"}
         N5["Send via SES, about 14 per second<br/>one-click unsubscribe headers"]
         N6["Log an error and skip this newsletter"]

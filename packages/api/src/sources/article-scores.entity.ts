@@ -4,7 +4,7 @@ import { BaseEntity } from '../common/base.entity';
 import { ArticlesEntity } from './articles.entity';
 
 /**
- * How relevant one article is for one newsletter's reader.
+ * How relevant and how valuable one article is for one newsletter's reader.
  *
  * `newsletter` is a plain varchar rather than a Postgres enum, so adding a
  * NewsletterEnum value needs no migration: articles without a row for it are
@@ -26,15 +26,28 @@ export class ArticleScoresEntity extends BaseEntity {
   @Column({ type: 'varchar' })
   newsletter: NewsletterEnum;
 
-  /** 0-100, not rounded. */
+  /** How well the article fits this reader's interests. 0-100, not rounded. */
   @Column({ type: 'double precision' })
   relevance: number;
 
   @Column({ type: 'double precision' })
-  confidence: number;
+  relevanceConfidence: number;
 
   @Column({ type: 'jsonb' })
-  probabilities: Record<string, number>;
+  relevanceProbabilities: Record<string, number>;
+
+  /**
+   * How much the article would teach this reader beyond what they already
+   * know (basic/101 → exceptional). 0-100, not rounded.
+   */
+  @Column({ type: 'double precision' })
+  value: number;
+
+  @Column({ type: 'double precision' })
+  valueConfidence: number;
+
+  @Column({ type: 'jsonb' })
+  valueProbabilities: Record<string, number>;
 
   @Column({ type: 'varchar' })
   model: string;

@@ -15,7 +15,10 @@ import {
   buildScoringQuestions,
   buildScoringState,
   JEV_MODEL,
+  relevanceQuestionId,
   toRelevance,
+  toValue,
+  valueQuestionId,
 } from './article-scoring';
 import { ArticlesEntity } from './articles.entity';
 
@@ -190,22 +193,33 @@ export class ArticleScoringService {
 
     const scoredAt = new Date();
     const rows: QueryDeepPartialEntity<ArticleScoresEntity>[] = [];
-    for (const newsletter of missing) {
-      const answer = result.answers[newsletter] as
+    const scoreAnswer = (id: string) => {
+      const answer = result.answers[id] as
         | (typeof result.answers)[string]
         | undefined;
-      if (answer?.type !== 'score' || !Number.isFinite(answer.score)) {
+      return answer?.type === 'score' && Number.isFinite(answer.score)
+        ? answer
+        : undefined;
+    };
+    for (const newsletter of missing) {
+      // Both scores are needed to rank an article, so store both or neither.
+      const relevance = scoreAnswer(relevanceQuestionId(newsletter));
+      const value = scoreAnswer(valueQuestionId(newsletter));
+      if (!relevance || !value) {
         this.logger.warn(
-          `No valid "${newsletter}" score returned for ${article.url}; leaving it unscored.`,
+          `No valid "${newsletter}" relevance and value returned for ${article.url}; leaving it unscored.`,
         );
         continue;
       }
       rows.push({
         articleUuid: article.uuid,
         newsletter,
-        relevance: toRelevance(answer.score),
-        confidence: answer.confidence,
-        probabilities: { ...answer.probabilities },
+        relevance: toRelevance(relevance.score),
+        relevanceConfidence: relevance.confidence,
+        relevanceProbabilities: { ...relevance.probabilities },
+        value: toValue(value.score),
+        valueConfidence: value.confidence,
+        valueProbabilities: { ...value.probabilities },
         model: result.model,
         scoredAt,
       });

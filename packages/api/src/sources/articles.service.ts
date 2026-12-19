@@ -20,6 +20,7 @@ interface CandidateRow {
   title: string;
   source: string;
   relevance: number;
+  value: number;
   publishedAt: Date | null;
   scrapedAt: Date;
 }
@@ -38,7 +39,7 @@ export class ArticlesService {
   /**
    * The `count` best scored articles for a newsletter: scored for it and
    * scraped in the last 24 hours (so no article is sent twice), ranked by
-   * relevance with recency decay. Returns fewer
+   * relevance × value with recency decay. Returns fewer
    * (or none) when there aren't enough. Never falls back to unscored or
    * random articles.
    */
@@ -58,6 +59,7 @@ export class ArticlesService {
       .addSelect('article.title', 'title')
       .addSelect('article.source', 'source')
       .addSelect('score.relevance', 'relevance')
+      .addSelect('score.value', 'value')
       .addSelect('article.publishedAt', 'publishedAt')
       .addSelect('article.scrapedAt', 'scrapedAt')
       .where('score.newsletter = :newsletter', { newsletter })
@@ -67,6 +69,7 @@ export class ArticlesService {
     const candidates: RankCandidate[] = rows.map((row) => ({
       ...row,
       relevance: Number(row.relevance),
+      value: Number(row.value),
     }));
     const top = rankArticles(candidates, now).slice(0, count);
     this.logger.log(

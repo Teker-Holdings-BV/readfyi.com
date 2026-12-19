@@ -82,6 +82,7 @@ async function previewSend(app: INestApplicationContext) {
     preview[newsletter] = top.map((a) => ({
       rank: Number(a.rank.toFixed(2)),
       relevance: Number(a.relevance.toFixed(2)),
+      value: Number(a.value.toFixed(2)),
       ageHours: Number((a.ageMinutes / 60).toFixed(1)),
       source: a.source,
       title: a.title,

@@ -15,6 +15,8 @@ export interface RankCandidate {
   source: string;
   /** 0-100. */
   relevance: number;
+  /** 0-100. */
+  value: number;
   publishedAt: Date | null;
   scrapedAt: Date;
 }
@@ -27,7 +29,10 @@ export interface RankedArticle extends RankCandidate {
 const MS_PER_MINUTE = 60_000;
 
 /**
- * Ranks candidates by relevance x 0.5^(ageMinutes / 2880). Age is measured
+ * Ranks candidates by relevance x value / 100 x 0.5^(ageMinutes / 2880).
+ * Multiplying means an article must be both relevant and valuable (not 101
+ * material) for this reader to rank high; a 30-day simulation showed this
+ * beat weighted sums. Age is measured
  * from publishedAt, or scrapedAt when the article has no date. Which articles
  * are candidates is decided by the caller (see CANDIDATE_MAX_SCRAPE_AGE_MINUTES). Ties go to the newer article. There is no minimum
  * relevance and no per-source cap.
@@ -46,7 +51,8 @@ export function rankArticles(
       ...candidate,
       ageMinutes,
       rank:
-        candidate.relevance * 0.5 ** (ageMinutes / RECENCY_HALF_LIFE_MINUTES),
+        ((candidate.relevance * candidate.value) / 100) *
+        0.5 ** (ageMinutes / RECENCY_HALF_LIFE_MINUTES),
     });
   }
   return ranked.sort((a, b) => b.rank - a.rank || a.ageMinutes - b.ageMinutes);
