@@ -1,11 +1,11 @@
 # Daily flow: prepare → send
 
-There are two daily jobs, both `@nestjs/schedule` crons in `packages/api` running in the `Europe/Amsterdam` time zone. The schedule is in `src/common/schedule.ts`.
+There are two daily jobs, both `@nestjs/schedule` crons in `packages/api` running in UTC (the code only deals with UTC). The schedule is in `src/common/schedule.ts`.
 
 | Job | When | Service | What it does |
 |---|---|---|---|
-| **Prepare** | 10:00 | `PreparePipelineService.prepare` | Runs four sub-pipelines in order: **Scrape → Cleanup → Score → Draft** |
-| **Send** | 12:00 | `NewsletterSenderService.sendNewsletters` | Emails today's drafted issue for each newsletter |
+| **Prepare** | 09:00 UTC | `PreparePipelineService.prepare` | Runs four sub-pipelines in order: **Scrape → Cleanup → Score → Draft** |
+| **Send** | 11:00 UTC | `NewsletterSenderService.sendNewsletters` | Emails today's drafted issue for each newsletter |
 
 The gap between Prepare and Send is reserved for editorial changes before the issue goes out.
 
@@ -13,7 +13,7 @@ You can run each job or sub-pipeline by hand from `packages/api`: `npm run pipel
 
 ```mermaid
 flowchart TD
-    subgraph PREPARE["10:00 Prepare job · PreparePipelineService.prepare"]
+    subgraph PREPARE["09:00 UTC Prepare job · PreparePipelineService.prepare"]
         direction TB
 
         subgraph SCRAPE["1. Scrape · ArticleScraperService.scrape"]
@@ -69,9 +69,9 @@ flowchart TD
         SCORE -- "then, even if Score failed" --> DRAFT
     end
 
-    GAP["10:00 → 12:00<br/>reserved for editorial changes: edit issues.markdown"]
+    GAP["09:00 → 11:00 UTC<br/>reserved for editorial changes: edit issues.markdown"]
 
-    subgraph SEND["12:00 Send job · NewsletterSenderService.sendNewsletters"]
+    subgraph SEND["11:00 UTC Send job · NewsletterSenderService.sendNewsletters"]
         N0["For each newsletter in NewsletterEnum"]
         N1["Load active subscribers<br/>none → skip this newsletter"]
         N2["Load today's issue (UTC day)"]
@@ -97,9 +97,9 @@ flowchart TD
 ## Notes
 
 - **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A second Prepare run that starts while one is still running is skipped.
-- **The issue day is the UTC calendar day.** Draft (10:00) and Send (12:00) Amsterdam time fall on the same UTC day. The title (e.g. `Saturday, December 19, 2026`) is computed in UTC, so it always matches the day in the public URL.
-- **Editorial changes:** edit `issues.markdown` between 10:00 and 12:00 and Send emails your version. Re-running Draft (or Prepare) overwrites an unsent issue, including manual edits. A sent issue is never touched.
+- **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The title (e.g. `Saturday, December 19, 2026`) is computed in UTC, so it always matches the day in the public URL.
+- **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running Draft (or Prepare) overwrites an unsent issue, including manual edits. A sent issue is never touched.
 - **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` after sending at least one email.
 - **Adding a newsletter:** add it to `NewsletterEnum` and add its avatar to `NEWSLETTER_AVATARS`. No migration is needed. Existing articles have no score row for the new newsletter, so the next Prepare run scores them.
-- **No repeats, without tracking:** Draft only considers articles scraped in the last 24h, i.e. by the latest Prepare run. Each URL is scraped once, so every article is eligible for exactly one issue. Issues store markdown only (no article references), so they outlive the 30-day article cleanup. Articles published between 10:00 and 12:00 are first scraped the next morning, so they still get their one chance.
+- **No repeats, without tracking:** Draft only considers articles scraped in the last 24h, i.e. by the latest Prepare run. Each URL is scraped once, so every article is eligible for exactly one issue. Issues store markdown only (no article references), so they outlive the 30-day article cleanup. Articles published between 09:00 and 11:00 UTC are first scraped the next morning, so they still get their one chance.
 - **No random fallback:** if scoring fails, Draft uses only what was already scored. A newsletter with nothing scored gets no issue (an error is logged), and Send then skips that newsletter.

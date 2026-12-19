@@ -91,7 +91,7 @@ describe('NewsletterSenderService', () => {
     jest.restoreAllMocks();
   });
 
-  it('runs daily at 12:00, Amsterdam time', () => {
+  it('runs daily at 11:00 UTC', () => {
     // Metadata key @nestjs/schedule stores the @Cron options under.
     const handler = Object.getOwnPropertyDescriptor(
       NewsletterSenderService.prototype,
@@ -101,12 +101,12 @@ describe('NewsletterSenderService', () => {
       cronTime: string;
       timeZone: string;
     };
-    expect(options.cronTime).toBe('0 12 * * *');
-    expect(options.timeZone).toBe('Europe/Amsterdam');
+    expect(options.cronTime).toBe('0 11 * * *');
+    expect(options.timeZone).toBe('UTC');
   });
 
   it("uses the issue title as the subject and looks up the UTC day's issue", async () => {
-    // 23:30 UTC on Dec 19 is already Dec 20 in Amsterdam: the issue day is UTC.
+    // Late in the UTC day: the issue day is still Dec 19 (UTC calendar day).
     jest.useFakeTimers({
       now: new Date('2026-12-19T23:30:00Z'),
       advanceTimers: true,
