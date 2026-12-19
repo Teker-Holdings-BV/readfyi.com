@@ -3,7 +3,7 @@
  *
  * Usage (from packages/api):
  *   npm run pipeline:prepare                 the whole Prepare job:
- *                                            scrape → cleanup → score
+ *                                            scrape → cleanup → score → draft
  *   npm run pipeline:scrape                  Prepare step 1: fetch the feeds
  *                                            and store new articles
  *   npm run pipeline:cleanup                 Prepare step 2: delete articles
@@ -11,8 +11,10 @@
  *   npm run pipeline:score [-- --limit N]    Prepare step 3: score unscored
  *                                            articles with Jev
  *                                            (--limit scores only the N newest)
- *   npm run pipeline:send -- --dry-run       print each newsletter's ranked top
- *                                            10 without sending anything
+ *   npm run pipeline:draft                   Prepare step 4: draft today's issue
+ *                                            per newsletter
+ *   npm run pipeline:send -- --dry-run       print today's drafted issues
+ *                                            without sending anything
  *   npm run pipeline:send                    SENDS REAL EMAILS to subscribers
  *
  * Each step boots the Nest application context (so it needs the same env as
@@ -26,29 +28,34 @@ import { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NewsletterEnum } from '@readfyi/shared';
 import { AppModule } from '../app.module';
-import {
-  ARTICLES_PER_ISSUE,
-  NewsletterSenderService,
-} from '../newsletters/newsletter-sender.service';
+import { NewsletterSenderService } from '../newsletters/newsletter-sender.service';
 import { ArticleScoringService } from '../sources/article-scoring.service';
 import { ArticleScraperService } from '../sources/article-scraper.service';
 import { ArticlesService } from '../sources/articles.service';
-import { PreparePipelineService } from '../sources/prepare-pipeline.service';
+import { PreparePipelineService } from '../pipeline/prepare-pipeline.service';
+import { issueDateFor } from '../issues/issue-content';
+import { IssuesService } from '../issues/issues.service';
 
 const USAGE =
-  'Usage: pipeline <prepare | scrape | cleanup | score [--limit N] | send [--dry-run]>';
+  'Usage: pipeline <prepare | scrape | cleanup | score [--limit N] | draft | send [--dry-run]>';
 
 type Command =
   | { step: 'prepare' }
   | { step: 'scrape' }
   | { step: 'cleanup' }
   | { step: 'score'; limit?: number }
+  | { step: 'draft' }
   | { step: 'send'; dryRun: boolean };
 
 /** Returns undefined when the arguments are not valid. */
 function parseArgs(argv: string[]): Command | undefined {
   const [step, ...flags] = argv;
-  if (step === 'prepare' || step === 'scrape' || step === 'cleanup') {
+  if (
+    step === 'prepare' ||
+    step === 'scrape' ||
+    step === 'cleanup' ||
+    step === 'draft'
+  ) {
     return flags.length === 0 ? { step } : undefined;
   }
   if (step === 'score') {
@@ -70,24 +77,21 @@ function parseArgs(argv: string[]): Command | undefined {
   return undefined;
 }
 
-/** Prints what the sender would pick for each newsletter. Sends nothing. */
+/** Prints today's drafted issue for each newsletter. Sends nothing. */
 async function previewSend(app: INestApplicationContext) {
-  const articles = app.get(ArticlesService);
-  const preview: Record<string, unknown[]> = {};
+  const issues = app.get(IssuesService);
+  const issueDate = issueDateFor(new Date());
+  const preview: Record<string, unknown> = {};
   for (const newsletter of Object.values(NewsletterEnum)) {
-    const top = await articles.findTopForNewsletter(
-      newsletter,
-      ARTICLES_PER_ISSUE,
-    );
-    preview[newsletter] = top.map((a) => ({
-      rank: Number(a.rank.toFixed(2)),
-      relevance: Number(a.relevance.toFixed(2)),
-      value: Number(a.value.toFixed(2)),
-      ageHours: Number((a.ageMinutes / 60).toFixed(1)),
-      source: a.source,
-      title: a.title,
-      url: a.url,
-    }));
+    const issue = await issues.findForDay(newsletter, issueDate);
+    preview[newsletter] = issue
+      ? {
+          issueDate,
+          title: issue.title,
+          sentAt: issue.sentAt,
+          markdown: issue.markdown,
+        }
+      : 'no issue';
   }
   return preview;
 }
@@ -106,6 +110,8 @@ async function run(app: INestApplicationContext, command: Command) {
       return app
         .get(ArticleScoringService)
         .scoreUnscoredArticles({ limit: command.limit });
+    case 'draft':
+      return app.get(IssuesService).draftIssues();
     case 'send':
       if (command.dryRun) return previewSend(app);
       console.error(

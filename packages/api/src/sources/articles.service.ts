@@ -37,8 +37,9 @@ export class ArticlesService {
   ) {}
 
   /**
-   * The `count` best scored articles for a newsletter: scored for it and
-   * scraped in the last 24 hours (so no article is sent twice), ranked by
+   * The `count` best scored articles for a newsletter. Used by the Draft step
+   * (IssuesService.draftIssues): scored for it and
+   * scraped in the last 24 hours (so no article lands in two issues), ranked by
    * relevance × value with recency decay. Returns fewer
    * (or none) when there aren't enough. Never falls back to unscored or
    * random articles.

@@ -11,6 +11,8 @@ import { IpModule } from './ip/ip.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NewslettersModule } from './newsletters/newsletters.module';
 import { MetricsModule } from './metrics/metrics.module';
+import { IssuesModule } from './issues/issues.module';
+import { PipelineModule } from './pipeline/pipeline.module';
 
 @Module({
   imports: [
@@ -38,6 +40,8 @@ import { MetricsModule } from './metrics/metrics.module';
     IpModule,
     NewslettersModule,
     MetricsModule,
+    IssuesModule,
+    PipelineModule,
   ],
   controllers: [AppController],
   providers: [AppService],

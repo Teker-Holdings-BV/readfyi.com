@@ -9,8 +9,12 @@ import {
 } from '@readfyi/shared';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
 import { PIPELINE_TIME_ZONE, SEND_CRON } from 'src/common/schedule';
-import { RankedArticle } from 'src/sources/article-ranking';
-import { ArticlesService } from 'src/sources/articles.service';
+import {
+  issueDateFor,
+  renderIssueHtml,
+  renderIssuePlainText,
+} from 'src/issues/issue-content';
+import { IssuesService } from 'src/issues/issues.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 /**
@@ -19,23 +23,6 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
  */
 export const NEWSLETTER_CRON = SEND_CRON;
 export const NEWSLETTER_TIME_ZONE = PIPELINE_TIME_ZONE;
-
-/** Number of articles in each newsletter issue. */
-export const ARTICLES_PER_ISSUE = 10;
-
-/** What an email needs from an article. */
-type EmailArticle = Pick<RankedArticle, 'url' | 'title'>;
-
-const INTRO = 'These are worth your read today:';
-const SIGN_OFF = 'Halil from FYI';
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 /** SES errors that affect every send: stop the run instead of retrying. */
 const ACCOUNT_LEVEL_ERRORS = new Set([
@@ -50,19 +37,16 @@ export interface NewsletterRunSummary {
   failed: number;
   /** True when an account-level SES error stopped the run. */
   stopped: boolean;
+  /** Why nothing was sent, when that was decided before sending. */
+  skipped?: 'no-subscribers' | 'no-issue' | 'already-sent';
 }
 
-const newsletterDateFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'long',
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-  timeZone: NEWSLETTER_TIME_ZONE,
-});
-
-/** Subject line: the send date in NEWSLETTER_TIME_ZONE, e.g. "Monday, November 16, 2026". */
-export const formatNewsletterDate = (date: Date) =>
-  newsletterDateFormat.format(date);
+/** The issue as rendered once per newsletter run. */
+interface RenderedIssue {
+  title: string;
+  html: string;
+  text: string;
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,7 +59,7 @@ export class NewsletterSenderService {
     private readonly config: ConfigService,
     private readonly subscriptionsService: SubscriptionsService,
     private readonly emailService: EmailService,
-    private readonly articlesService: ArticlesService,
+    private readonly issuesService: IssuesService,
   ) {}
 
   @Cron(NEWSLETTER_CRON, { name: 'newsletter', timeZone: NEWSLETTER_TIME_ZONE })
@@ -99,14 +83,14 @@ export class NewsletterSenderService {
     }
 
     this.running = true;
-    // Fixed once per run so every recipient gets the same subject.
-    const subject = formatNewsletterDate(new Date());
+    // The UTC day the Draft step wrote the issues for.
+    const issueDate = issueDateFor(new Date());
     const summaries: NewsletterRunSummary[] = [];
     try {
       for (const newsletter of Object.values(NewsletterEnum)) {
         const summary = await this.sendNewsletter(
           newsletter,
-          subject,
+          issueDate,
           apiHost ?? 'http://localhost:3000',
           wwwHost ?? 'http://localhost:3001',
         );
@@ -121,7 +105,7 @@ export class NewsletterSenderService {
 
   private async sendNewsletter(
     newsletter: NewsletterEnum,
-    subject: string,
+    issueDate: string,
     apiHost: string,
     wwwHost: string,
   ): Promise<NewsletterRunSummary> {
@@ -136,20 +120,29 @@ export class NewsletterSenderService {
     };
     if (recipients.length === 0) {
       this.logger.log(`No subscribers for "${newsletter}"; skipping.`);
-      return summary;
+      return { ...summary, skipped: 'no-subscribers' };
     }
 
-    // Ranked once per run, so every recipient gets the same issue.
-    const articles = await this.articlesService.findTopForNewsletter(
-      newsletter,
-      ARTICLES_PER_ISSUE,
-    );
-    if (articles.length === 0) {
+    const issue = await this.issuesService.findForDay(newsletter, issueDate);
+    if (!issue) {
       this.logger.error(
-        `No scored articles from the last 48 hours found for "${newsletter}"; not sending this newsletter.`,
+        `No issue was drafted for "${newsletter}" on ${issueDate}; not sending this newsletter.`,
       );
-      return summary;
+      return { ...summary, skipped: 'no-issue' };
     }
+    if (issue.sentAt) {
+      this.logger.warn(
+        `Issue "${newsletter}" ${issueDate} was already sent at ${issue.sentAt.toISOString()}; skipping so nobody gets it twice.`,
+      );
+      return { ...summary, skipped: 'already-sent' };
+    }
+
+    // Rendered once per newsletter, so every recipient gets the same issue.
+    const rendered: RenderedIssue = {
+      title: issue.title,
+      html: renderIssueHtml(issue.markdown),
+      text: renderIssuePlainText(issue.markdown),
+    };
 
     this.logger.log(
       `Sending "${newsletter}" newsletter to ${recipients.length} subscribers.`,
@@ -161,14 +154,7 @@ export class NewsletterSenderService {
       const startedAt = Date.now();
       try {
         await this.emailService.send(
-          this.buildEmail(
-            newsletter,
-            subject,
-            articles,
-            recipient,
-            apiHost,
-            wwwHost,
-          ),
+          this.buildEmail(newsletter, rendered, recipient, apiHost, wwwHost),
         );
         summary.sent++;
       } catch (error) {
@@ -187,6 +173,16 @@ export class NewsletterSenderService {
       await sleep(Math.max(0, delayMs - (Date.now() - startedAt)));
     }
 
+    if (summary.sent > 0) {
+      try {
+        await this.issuesService.markSent(issue.uuid);
+      } catch (error) {
+        this.logger.error(
+          `Sent "${newsletter}" ${issueDate} but could not mark the issue as sent: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
     this.logger.log(
       `Finished "${newsletter}" newsletter: ${summary.sent} sent, ${summary.failed} failed${summary.stopped ? ', run stopped' : ''}.`,
     );
@@ -195,8 +191,7 @@ export class NewsletterSenderService {
 
   private buildEmail(
     newsletter: NewsletterEnum,
-    subject: string,
-    articles: EmailArticle[],
+    rendered: RenderedIssue,
     recipient: { subscriberUuid: string; email: string },
     apiHost: string,
     wwwHost: string,
@@ -209,25 +204,14 @@ export class NewsletterSenderService {
     return {
       fromName: `FYI: ${label}`,
       to: [{ email: recipient.email, name: '' }],
-      subject,
+      subject: rendered.title,
       htmlBody: [
-        `<p>${INTRO}</p>`,
-        '<ol>',
-        ...articles.map(
-          (a) =>
-            `<li><a href="${escapeHtml(a.url)}">${escapeHtml(a.title)}</a></li>`,
-        ),
-        '</ol>',
-        `<p>${SIGN_OFF}</p>`,
+        rendered.html,
         `<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: ${label}. `,
         `<a href="${manageLink}" style="color:#666">Unsubscribe or manage your subscriptions</a>.</p>`,
       ].join(''),
       plainTextContent: [
-        INTRO,
-        '',
-        ...articles.map((a, i) => `${i + 1}. ${a.title}\n   ${a.url}`),
-        '',
-        SIGN_OFF,
+        rendered.text,
         '',
         '--',
         `You receive this because you subscribed to FYI: ${label}.`,

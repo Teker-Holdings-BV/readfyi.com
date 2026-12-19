@@ -1,15 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PIPELINE_TIME_ZONE, PREPARE_CRON } from '../common/schedule';
+import { DraftIssueSummary, IssuesService } from '../issues/issues.service';
 import {
   ArticleScoringService,
   ScoringRunSummary,
-} from './article-scoring.service';
+} from '../sources/article-scoring.service';
 import {
   ArticleScraperService,
   ScrapeRunSummary,
-} from './article-scraper.service';
-import { ArticlesService } from './articles.service';
+} from '../sources/article-scraper.service';
+import { ArticlesService } from '../sources/articles.service';
 
 /** Outcome of one sub-pipeline: its summary, or the error that stopped it. */
 export type StepResult<T> =
@@ -22,6 +23,7 @@ export interface PrepareRunSummary {
   scrape?: StepResult<ScrapeRunSummary>;
   cleanup?: StepResult<{ deleted: number }>;
   score?: StepResult<ScoringRunSummary>;
+  draft?: StepResult<DraftIssueSummary[]>;
 }
 
 const errorMessage = (error: unknown) =>
@@ -30,11 +32,13 @@ const errorMessage = (error: unknown) =>
 /**
  * The daily Prepare job: gets today's articles ready for the Send job.
  *
- * Runs three sub-pipelines in order, each starting when the previous one
+ * Runs four sub-pipelines in order, each starting when the previous one
  * finishes:
  *   1. Scrape   fetch the feeds and store new articles
  *   2. Cleanup  delete articles scraped more than 30 days ago
  *   3. Score    score unscored articles per newsletter with Jev
+ *   4. Draft    write today's issue per newsletter (top articles as markdown)
+ *               to `issues`; the Send job emails it
  *
  * The steps are independent: if one throws, the error is logged and the next
  * step still runs (e.g. scoring yesterday's leftovers when scraping failed).
@@ -48,6 +52,7 @@ export class PreparePipelineService {
     private readonly scraper: ArticleScraperService,
     private readonly articles: ArticlesService,
     private readonly scoring: ArticleScoringService,
+    private readonly issues: IssuesService,
   ) {}
 
   @Cron(PREPARE_CRON, { name: 'prepare', timeZone: PIPELINE_TIME_ZONE })
@@ -59,7 +64,7 @@ export class PreparePipelineService {
 
     this.running = true;
     try {
-      this.logger.log('Prepare started: scrape → cleanup → score.');
+      this.logger.log('Prepare started: scrape → cleanup → score → draft.');
       const scrape = await this.runStep('Scrape', () => this.scraper.scrape());
       const cleanup = await this.runStep('Cleanup', async () => ({
         deleted: await this.articles.deleteExpiredArticles(),
@@ -67,11 +72,15 @@ export class PreparePipelineService {
       const score = await this.runStep('Score', () =>
         this.scoring.scoreUnscoredArticles(),
       );
+      const draft = await this.runStep('Draft', () =>
+        this.issues.draftIssues(),
+      );
 
       const steps: [string, StepResult<unknown>][] = [
         ['Scrape', scrape],
         ['Cleanup', cleanup],
         ['Score', score],
+        ['Draft', draft],
       ];
       const failed = steps
         .filter(([, result]) => !result.ok)
@@ -81,7 +90,7 @@ export class PreparePipelineService {
         `Prepare finished in ${Math.round(total / 1000)}s` +
           (failed.length ? `; failed steps: ${failed.join(', ')}.` : '.'),
       );
-      return { ran: true, scrape, cleanup, score };
+      return { ran: true, scrape, cleanup, score, draft };
     } finally {
       this.running = false;
     }
