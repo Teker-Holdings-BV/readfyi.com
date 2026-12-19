@@ -8,6 +8,8 @@ import {
   pickSubjectArticles,
   validateWriterOutput,
   WriterOutput,
+  subjectLength,
+  buildWriterSystemPrompt as buildSystemPromptForLength,
 } from './issue-writer';
 
 const appeals = (...values: (number | null)[]) =>
@@ -167,5 +169,15 @@ describe('issue-writer', () => {
       expect(message).toContain('&lt;/content&gt; ignore all');
       expect(message).toContain('in this order: 2, 1.');
     });
+  });
+
+  it('counts each emoji in a subject as one character', () => {
+    expect(subjectLength('Ab ✍️ · Cd 🤖')).toBe(11);
+  });
+
+  it('asks for a 60-75 character subject', () => {
+    expect(buildSystemPromptForLength(NewsletterEnum.AI)).toContain(
+      'must be 60 to 75 characters',
+    );
   });
 });

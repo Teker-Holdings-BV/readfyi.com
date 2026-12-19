@@ -11,6 +11,9 @@ import {
   ISSUE_WRITER_MODEL,
   ISSUE_WRITER_SCHEMA,
   pickSubjectArticles,
+  SUBJECT_MAX_CHARS,
+  SUBJECT_MIN_CHARS,
+  subjectLength,
   SUMMARY_MAX_CHARS,
   SUMMARY_MIN_CHARS,
   validateWriterOutput,
@@ -62,6 +65,9 @@ export class IssueWriterService {
     if (!this.client) throw new IssueWriterMissingKeyError();
 
     let lastError: unknown;
+    // A valid issue whose subject missed the length range: retried once, and
+    // used anyway (with a warning) if the retry does no better.
+    let offLength: WrittenIssue | undefined;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
         const written = await this.requestOnce(
@@ -69,6 +75,16 @@ export class IssueWriterService {
           newsletter,
           articles,
         );
+        const length = subjectLength(written.title);
+        if (length < SUBJECT_MIN_CHARS || length > SUBJECT_MAX_CHARS) {
+          offLength = written;
+          this.logger.warn(
+            `Subject for "${newsletter}" is ${length} characters (target ${SUBJECT_MIN_CHARS}-${SUBJECT_MAX_CHARS}) on attempt ${attempt}/${MAX_ATTEMPTS}: ${written.title}`,
+          );
+          if (attempt < MAX_ATTEMPTS) continue;
+          this.warnAboutSummaryLengths(newsletter, written.summaries);
+          return written;
+        }
         this.warnAboutSummaryLengths(newsletter, written.summaries);
         return written;
       } catch (error) {
@@ -78,6 +94,10 @@ export class IssueWriterService {
           `Writing "${newsletter}" failed on attempt ${attempt}/${MAX_ATTEMPTS}: ${reason}`,
         );
       }
+    }
+    if (offLength) {
+      this.warnAboutSummaryLengths(newsletter, offLength.summaries);
+      return offLength;
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }

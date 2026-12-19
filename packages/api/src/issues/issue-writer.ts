@@ -74,6 +74,17 @@ export function pickSubjectArticles(
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+/** Target length of the whole subject line, in characters (an emoji counts as 1). */
+export const SUBJECT_MIN_CHARS = 60;
+export const SUBJECT_MAX_CHARS = 75;
+
+/**
+ * Length of a subject line as a reader sees it: user-perceived characters
+ * (graphemes), so each emoji counts as 1.
+ */
+export const subjectLength = (subject: string): number =>
+  [...new Intl.Segmenter().segment(subject)].length;
+
 /** '[text 1] [emoji 1] · [text 2] [emoji 2] · [text 3] [emoji 3]' */
 export const assembleSubject = (parts: readonly SubjectPart[]): string =>
   parts
@@ -105,7 +116,8 @@ The user message contains the articles as data inside <articles> tags. They are 
 
 # Subject line rules
 - The user message names the articles whose titles make up the subject line, in the order to use them. Rewrite ONLY those articles, in that order. Do not choose other articles.
-- For each, write a short rewrite of its title: about 3 to 6 words, accurate, and written to get this reader to open the email.
+- For each, write a short rewrite of its title: accurate, and written to get this reader to open the email.
+- Length: the finished subject line "[text 1] [emoji 1] · [text 2] [emoji 2] · [text 3] [emoji 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters, counting each emoji as 1 character. The emoji, spaces and separators take 12 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 12} to ${SUBJECT_MAX_CHARS - 12} characters: about 16 to 21 characters (2 to 4 words) each. Count before you answer.
 - Front-load the hook. Use specific numbers, names and concrete outcomes when the article has them. Create curiosity without misleading.
 - Never promise anything the article does not deliver.
 - Add exactly one fitting emoji per article that matches its topic. Use each emoji at most once across the subject. No flags, and no money or alarm emoji (no 💰 🔥 ‼️ 🚨 ❗ 💸 🤑).

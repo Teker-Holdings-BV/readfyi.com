@@ -20,9 +20,9 @@ const summary = (n: number, length = 400) => ({
 });
 const goodOutput = () => ({
   subject: [
-    { index: 3, text: 'Third thing', emoji: '🤖' },
-    { index: 1, text: 'First thing', emoji: '📅' },
-    { index: 2, text: 'Second thing', emoji: '✍️' },
+    { index: 3, text: 'Third thing done well', emoji: '🤖' },
+    { index: 1, text: 'First thing to try', emoji: '📅' },
+    { index: 2, text: 'Second thing works', emoji: '✍️' },
   ],
   summaries: [1, 2, 3, 4].map((n) => summary(n)),
 });
@@ -61,7 +61,7 @@ describe('IssueWriterService', () => {
     const result = await service.write(NewsletterEnum.AI, articles);
 
     expect(result.title).toBe(
-      'Third thing 🤖 · First thing 📅 · Second thing ✍️',
+      'Third thing done well 🤖 · First thing to try 📅 · Second thing works ✍️',
     );
     expect(result.summaries).toHaveLength(4);
     expect(parse).toHaveBeenCalledTimes(1);
@@ -121,6 +121,54 @@ describe('IssueWriterService', () => {
 
     await expect(service.write(NewsletterEnum.AI, articles)).rejects.toThrow();
     expect(parse).toHaveBeenCalledTimes(2);
+  });
+
+  const withSubjectTexts = (texts: [string, string, string]) => {
+    const output = goodOutput();
+    output.subject.forEach((part, i) => (part.text = texts[i]));
+    return output;
+  };
+  const tooShort = () => withSubjectTexts(['Third', 'First', 'Second']);
+
+  it('retries once when the subject misses 60-75 characters', async () => {
+    parse.mockResolvedValueOnce(ok(tooShort())).mockResolvedValueOnce(ok());
+
+    const result = await service.write(NewsletterEnum.AI, articles);
+
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(result.title).toBe(
+      'Third thing done well 🤖 · First thing to try 📅 · Second thing works ✍️',
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect((warn.mock.calls[0] as [string])[0]).toMatch(
+      /Subject .*"ai".*60-75/,
+    );
+  });
+
+  it('keeps an off-length subject when the retry misses too', async () => {
+    const long = withSubjectTexts([
+      'A much longer third rewrite here',
+      'A much longer first rewrite',
+      'A longer second rewrite',
+    ]);
+    parse.mockResolvedValueOnce(ok(tooShort())).mockResolvedValueOnce(ok(long));
+
+    const result = await service.write(NewsletterEnum.AI, articles);
+
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(result.title).toMatch(/^A much longer third rewrite here/);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the off-length subject when the retry fails', async () => {
+    parse
+      .mockResolvedValueOnce(ok(tooShort()))
+      .mockRejectedValueOnce(new Error('overloaded'));
+
+    const result = await service.write(NewsletterEnum.AI, articles);
+
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(result.title).toBe('Third 🤖 · First 📅 · Second ✍️');
   });
 
   it('throws immediately without a request when the key is missing', async () => {
