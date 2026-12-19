@@ -68,7 +68,7 @@ export const readTimeMinutes = (contentCharsLength: number): number =>
   Math.max(1, Math.round(contentCharsLength / READ_TIME_CHARS_PER_MINUTE));
 
 /**
- * The issue body: per article, in rank order, a bold linked title (followed by
+ * The issue body: per article, in rank order, a bold linked title (ending in
  * the read time, e.g. "(3 min)", when contentCharsLength is known) and (when
  * there is a summary) the summary on the next line, a blank line between
  * articles, then the sign-off. No intro, no list, no trailing newline. The
@@ -91,7 +91,7 @@ export const buildIssueMarkdown = (
       article.contentCharsLength === undefined
         ? ''
         : ` \\(${readTimeMinutes(article.contentCharsLength)} min\\)`;
-    const titleLine = `**[${text}](${url})${readTime}**`;
+    const titleLine = `**[${text}${readTime}](${url})**`;
     const summary = escapeMarkdownSummary(article.summary ?? '');
     return summary ? `${titleLine}\\\n${summary}` : titleLine;
   });

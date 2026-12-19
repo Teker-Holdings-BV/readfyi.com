@@ -260,10 +260,10 @@ describe('issue-content', () => {
         },
       ]);
       expect(markdown.split('\n')[0]).toBe(
-        '**[Article 1](https://example.com/1) \\(3 min\\)**\\',
+        '**[Article 1 \\(3 min\\)](https://example.com/1)**\\',
       );
       expect(renderIssueHtml(markdown)).toContain(
-        '<strong><a href="https://example.com/1">Article 1</a> (3 min)</strong>',
+        '<strong><a href="https://example.com/1">Article 1 (3 min)</a></strong>',
       );
       expect(renderIssuePlainText(markdown)).toMatch(
         /^Article 1 \(3 min\)\nhttps:\/\/example\.com\/1\nSum 1/,
