@@ -1,3 +1,5 @@
+import TimezoneMap from "../components/TimezoneMap/TimezoneMap";
+
 export default function AdvertisePage() {
   return (
     <>
@@ -6,6 +8,8 @@ export default function AdvertisePage() {
         Please send an email to newsletter@marketer.readfyi.com if you&apos;re
         interested in sponsoring one of our newsletters.
       </p>
+      <h2>Where our readers are</h2>
+      <TimezoneMap />
     </>
   );
 }

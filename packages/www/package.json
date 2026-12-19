@@ -13,6 +13,10 @@
   "dependencies": {
     "@readfyi/shared": "*",
     "@teker-holdings-bv/tracking": "1.0.14",
+    "d3-geo": "^3.1.2",
+    "d3-selection": "^3.0.1",
+    "d3-transition": "^3.0.2",
+    "d3-zoom": "^3.0.1",
     "i18next": "^25.7.3",
     "next": "16.1.1",
     "posthog-js": "^1.451.3",
@@ -20,12 +24,20 @@
     "react-dom": "19.2.3",
     "react-hook-form": "^7.69.0",
     "react-i18next": "^16.5.0",
-    "styled-components": "^6.3.9"
+    "styled-components": "^6.3.9",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/d3-selection": "^3.0.14",
+    "@types/d3-transition": "^3.0.9",
+    "@types/d3-zoom": "^3.0.9",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/topojson-client": "^3.1.5",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
     "typescript": "^5",
