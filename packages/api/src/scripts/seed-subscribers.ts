@@ -4,14 +4,15 @@
  * Never runs on its own: nothing imports it, and importing it does nothing.
  *
  * Usage (from packages/api, with the database running and migrated):
- *   npm run seed:subscribers                     1000 subscribers, seed 1
- *   npm run seed:subscribers -- --count 250 --seed 7
+ *   npm run seed                                 1000 subscribers, seed 1
+ *   npm run seed -- --count 250 --seed 7
  *
  * Every run first removes the rows of earlier runs (subscribers on the
  * reserved example.* domains, and their subscriptions by cascade), so it can
  * be run again. Real signups can't use those domains: they have no mail server.
  *
- * It refuses to run against anything but a local database. Seeded subscribers
+ * It refuses to run when NODE_ENV is production (from the shell or .env), and
+ * against anything but a local database. Seeded subscribers
  * are verified, so the send pipeline would mail them: don't run
  * `pipeline:send` against a seeded database with real mail credentials.
  */
@@ -83,7 +84,17 @@ async function insertChunks<T>(
   }
 }
 
+/** True when NODE_ENV says production, however it is written. */
+const isProduction = () =>
+  process.env.NODE_ENV?.trim().toLowerCase() === 'production';
+
 async function main() {
+  // Checked first, before anything else runs. No flag turns this off.
+  if (isProduction()) {
+    console.error('Refusing to seed: NODE_ENV is production.');
+    process.exit(1);
+  }
+
   const options = parseArgs(process.argv.slice(2));
   if (!options) {
     console.error(USAGE);
@@ -181,7 +192,7 @@ async function main() {
   }
 }
 
-// Seeds only when run as the command itself (npm run seed:subscribers),
+// Seeds only when run as the command itself (npm run seed),
 // never when imported by other code.
 if (require.main === module) {
   main().catch((error) => {
