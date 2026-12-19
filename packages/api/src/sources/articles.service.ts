@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
 import { Repository } from 'typeorm';
-import { CLEANUP_CRON, PIPELINE_TIME_ZONE } from '../common/schedule';
 import {
   CANDIDATE_MAX_AGE_MINUTES,
   RankCandidate,
@@ -76,11 +74,10 @@ export class ArticlesService {
     return top;
   }
 
-  /** Deletes articles scraped more than 30 days ago; their scores cascade. */
-  @Cron(CLEANUP_CRON, {
-    name: 'articles-cleanup',
-    timeZone: PIPELINE_TIME_ZONE,
-  })
+  /**
+   * Deletes articles scraped more than 30 days ago; their scores cascade.
+   * Runs at the end of each scrape (see ArticleScraperService.scrape).
+   */
   async deleteExpiredArticles(): Promise<number> {
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
     const result = await this.articles

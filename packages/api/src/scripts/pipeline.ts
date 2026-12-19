@@ -2,7 +2,7 @@
  * Runs one step of the daily article pipeline by hand.
  *
  * Usage (from packages/api):
- *   npm run pipeline:scrape                  fetch the feeds and store new articles
+ *   npm run pipeline:scrape                  fetch the feeds, store new articles, delete expired ones
  *   npm run pipeline:score [-- --limit N]    score unscored articles with Jev
  *                                            (--limit scores only the N newest)
  *   npm run pipeline:send -- --dry-run       print each newsletter's ranked top
