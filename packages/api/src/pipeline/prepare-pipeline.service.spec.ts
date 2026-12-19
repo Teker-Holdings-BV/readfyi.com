@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { ArticleScoringService } from './article-scoring.service';
-import { ArticleScraperService } from './article-scraper.service';
-import { ArticlesService } from './articles.service';
+import { IssuesService } from '../issues/issues.service';
+import { ArticleScoringService } from '../sources/article-scoring.service';
+import { ArticleScraperService } from '../sources/article-scraper.service';
+import { ArticlesService } from '../sources/articles.service';
 import { PreparePipelineService } from './prepare-pipeline.service';
 
 describe('PreparePipelineService', () => {
@@ -9,6 +10,7 @@ describe('PreparePipelineService', () => {
   let scrape: jest.Mock;
   let deleteExpiredArticles: jest.Mock;
   let scoreUnscoredArticles: jest.Mock;
+  let draftIssues: jest.Mock;
   let logError: jest.SpyInstance;
   let service: PreparePipelineService;
 
@@ -32,20 +34,25 @@ describe('PreparePipelineService', () => {
       calls.push('score');
       return Promise.resolve({ scored: 3 });
     });
+    draftIssues = jest.fn(() => {
+      calls.push('draft');
+      return Promise.resolve([{ newsletter: 'ai', status: 'drafted' }]);
+    });
 
     service = new PreparePipelineService(
       { scrape } as unknown as ArticleScraperService,
       { deleteExpiredArticles } as unknown as ArticlesService,
       { scoreUnscoredArticles } as unknown as ArticleScoringService,
+      { draftIssues } as unknown as IssuesService,
     );
   });
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('runs scrape, then cleanup, then score', async () => {
+  it('runs scrape, then cleanup, then score, then draft', async () => {
     const result = await service.prepare();
 
-    expect(calls).toEqual(['scrape', 'cleanup', 'score']);
+    expect(calls).toEqual(['scrape', 'cleanup', 'score', 'draft']);
     expect(result.ran).toBe(true);
     expect(result.scrape).toMatchObject({
       ok: true,
@@ -53,6 +60,10 @@ describe('PreparePipelineService', () => {
     });
     expect(result.cleanup).toMatchObject({ ok: true, summary: { deleted: 2 } });
     expect(result.score).toMatchObject({ ok: true, summary: { scored: 3 } });
+    expect(result.draft).toMatchObject({
+      ok: true,
+      summary: [{ newsletter: 'ai', status: 'drafted' }],
+    });
     expect(logError).not.toHaveBeenCalled();
   });
 
@@ -64,11 +75,24 @@ describe('PreparePipelineService', () => {
 
     const result = await service.prepare();
 
-    expect(calls).toEqual(['scrape', 'cleanup', 'score']);
+    expect(calls).toEqual(['scrape', 'cleanup', 'score', 'draft']);
     expect(result.scrape).toMatchObject({ ok: false, error: 'database down' });
     expect(result.cleanup?.ok).toBe(true);
     expect(result.score?.ok).toBe(true);
     expect(logError).toHaveBeenCalledWith('Scrape step failed: database down');
+  });
+
+  it('still runs draft when score fails', async () => {
+    scoreUnscoredArticles.mockImplementation(() => {
+      calls.push('score');
+      return Promise.reject(new Error('jev down'));
+    });
+
+    const result = await service.prepare();
+
+    expect(calls).toEqual(['scrape', 'cleanup', 'score', 'draft']);
+    expect(result.score).toMatchObject({ ok: false, error: 'jev down' });
+    expect(result.draft?.ok).toBe(true);
   });
 
   it('skips a run while the previous one is still in progress', async () => {
