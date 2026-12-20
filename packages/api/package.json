@@ -23,6 +23,7 @@
     "pipeline:score": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts score",
     "pipeline:draft": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts draft",
     "pipeline:send": "ts-node -r tsconfig-paths/register src/scripts/pipeline.ts send",
+    "scrape:heap": "nest build && node --max-old-space-size=259 dist/scripts/scrape-heap.js",
     "seed": "ts-node -r tsconfig-paths/register src/scripts/seed-subscribers.ts",
     "migration:run": "npx typeorm migration:run -d ./dist/typeorm.config.js",
     "migration:run:dev": "node ./src/db/migrations/run-migrations.ts",
