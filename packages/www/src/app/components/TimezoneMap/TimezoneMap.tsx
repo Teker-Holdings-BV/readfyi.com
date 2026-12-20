@@ -388,12 +388,6 @@ const HeatMap: React.FC<{
       </div>
 
       <figcaption className={styles.caption}>
-        {unplaced > 0 && (
-          <span>
-            {numberFormat.format(unplaced)} of {numberFormat.format(total)}{" "}
-            readers have no known timezone and aren&apos;t on the map.
-          </span>
-        )}
         <span>Drag to move · pinch, double-click or Ctrl/⌘ + scroll to zoom</span>
       </figcaption>
 
