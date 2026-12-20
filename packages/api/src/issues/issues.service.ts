@@ -20,7 +20,16 @@ export type DraftStatus =
   | 'overwritten'
   | 'skipped-no-articles'
   | 'skipped-already-sent'
+  | 'skipped-existing'
   | 'failed';
+
+export interface DraftOptions {
+  /**
+   * Draft only newsletters without an issue for the day, and never touch an
+   * existing draft: it may have been edited before Send.
+   */
+  onlyMissing?: boolean;
+}
 
 export interface DraftIssueSummary {
   newsletter: NewsletterEnum;
@@ -49,14 +58,23 @@ export class IssuesService {
    * failing never stops the others.
    *
    * Re-running on the same day overwrites an unsent issue, but never touches
-   * one that was already sent. A newsletter without articles gets no issue.
+   * one that was already sent. With `onlyMissing` it never touches any existing
+   * issue, sent or not. A newsletter without articles gets no issue.
    */
-  async draftIssues(now = new Date()): Promise<DraftIssueSummary[]> {
+  async draftIssues(
+    now = new Date(),
+    options: DraftOptions = {},
+  ): Promise<DraftIssueSummary[]> {
     const issueDate = issueDateFor(now);
     const summaries: DraftIssueSummary[] = [];
 
     for (const newsletter of Object.values(NewsletterEnum)) {
-      const summary = await this.draftIssue(newsletter, issueDate, now);
+      const summary = await this.draftIssue(
+        newsletter,
+        issueDate,
+        now,
+        options,
+      );
       summaries.push(summary);
     }
     return summaries;
@@ -66,6 +84,7 @@ export class IssuesService {
     newsletter: NewsletterEnum,
     issueDate: string,
     now: Date,
+    options: DraftOptions,
   ): Promise<DraftIssueSummary> {
     const summary = (
       status: DraftStatus,
@@ -88,6 +107,12 @@ export class IssuesService {
           `Issue "${newsletter}" ${issueDate} was already sent; leaving it untouched.`,
         );
         return summary('skipped-already-sent');
+      }
+      if (existing && options.onlyMissing) {
+        this.logger.log(
+          `Issue "${newsletter}" ${issueDate} is already drafted; leaving the draft untouched.`,
+        );
+        return summary('skipped-existing');
       }
 
       const top = await this.articles.findTopForNewsletter(

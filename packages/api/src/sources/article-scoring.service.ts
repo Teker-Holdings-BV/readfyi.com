@@ -17,6 +17,7 @@ import {
   clickAppealQuestionId,
   JEV_MODEL,
   relevanceQuestionId,
+  SCORING_CONTENT_MAX_CHARS,
   toClickAppeal,
   toRelevance,
   toValue,
@@ -43,6 +44,8 @@ export interface ScoreOptions {
 }
 
 const SCORE_CONCURRENCY = 5;
+/** Articles whose content is loaded at once. */
+const SCORE_PAGE_SIZE = 50;
 const REQUEST_TIMEOUT_MS = 30_000;
 // The SDK's retry policy backs off on 408, 429 and 5xx (incl. 529) and on
 // connection errors and timeouts.
@@ -59,6 +62,14 @@ interface UnscoredArticle {
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+const chunk = <T>(items: readonly T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+};
 
 @Injectable()
 export class ArticleScoringService {
@@ -77,6 +88,11 @@ export class ArticleScoringService {
    * Scores every article that lacks a score for some newsletter: one Jev
    * request per article, with one Score question per missing newsletter.
    * Failed articles stay unscored and are retried on the next run.
+   *
+   * Memory stays bounded: the run first lists the uuids of the unscored
+   * articles (a small, fixed list, so every article is tried at most once per
+   * run and failing articles can't loop), then loads them SCORE_PAGE_SIZE at a
+   * time with only the part of the content the scorer sends.
    * The Score step of the Prepare pipeline (see PreparePipelineService).
    */
   async scoreUnscoredArticles(
@@ -111,37 +127,41 @@ export class ArticleScoringService {
       });
 
       const active = Object.values(NewsletterEnum);
-      const unscored = await this.findUnscored(active, options.limit);
-      summary.articles = unscored.length;
+      const uuids = await this.findUnscoredUuids(active, options.limit);
+      summary.articles = uuids.length;
 
-      await mapWithConcurrency(unscored, SCORE_CONCURRENCY, async (article) => {
-        if (summary.stopped) return;
-        const missing = active.filter((n) => !article.scored.includes(n));
-        try {
-          const inserted = await this.scoreArticle(client, article, missing);
-          if (inserted > 0) {
-            summary.scored++;
-            summary.scores += inserted;
-          }
-        } catch (error) {
-          if (
-            error instanceof AuthenticationError ||
-            error instanceof PermissionDeniedError
-          ) {
-            if (!summary.stopped) {
-              summary.stopped = true;
-              this.logger.error(
-                `Scoring stopped: Jev rejected the API key (${error.message}).`,
-              );
+      for (const pageUuids of chunk(uuids, SCORE_PAGE_SIZE)) {
+        if (summary.stopped) break;
+        const page = await this.findUnscoredPage(active, pageUuids);
+        await mapWithConcurrency(page, SCORE_CONCURRENCY, async (article) => {
+          if (summary.stopped) return;
+          const missing = active.filter((n) => !article.scored.includes(n));
+          try {
+            const inserted = await this.scoreArticle(client, article, missing);
+            if (inserted > 0) {
+              summary.scored++;
+              summary.scores += inserted;
             }
-            return;
+          } catch (error) {
+            if (
+              error instanceof AuthenticationError ||
+              error instanceof PermissionDeniedError
+            ) {
+              if (!summary.stopped) {
+                summary.stopped = true;
+                this.logger.error(
+                  `Scoring stopped: Jev rejected the API key (${error.message}).`,
+                );
+              }
+              return;
+            }
+            summary.failed++;
+            this.logger.warn(
+              `Scoring failed for ${article.url}: ${errorMessage(error)}`,
+            );
           }
-          summary.failed++;
-          this.logger.warn(
-            `Scoring failed for ${article.url}: ${errorMessage(error)}`,
-          );
-        }
-      });
+        });
+      }
 
       this.logger.log(
         `Scoring finished: ${summary.articles} articles, ${summary.scored} scored (${summary.scores} scores), ${summary.failed} failed${summary.stopped ? ', run stopped' : ''}.`,
@@ -152,12 +172,9 @@ export class ArticleScoringService {
     }
   }
 
-  /** Articles with fewer score rows than there are newsletters, newest first. */
-  private async findUnscored(
-    active: NewsletterEnum[],
-    limit?: number,
-  ): Promise<UnscoredArticle[]> {
-    const query = this.articles
+  /** Query for articles with fewer score rows than there are newsletters. */
+  private unscoredQuery(active: NewsletterEnum[]) {
+    return this.articles
       .createQueryBuilder('article')
       .leftJoin(
         ArticleScoresEntity,
@@ -165,20 +182,48 @@ export class ArticleScoringService {
         'score.articleUuid = article.uuid AND score.newsletter IN (:...active)',
         { active },
       )
+      .groupBy('article.uuid')
+      .having('COUNT(score.uuid) < :total', { total: active.length })
+      .orderBy('article.scrapedAt', 'DESC')
+      .addOrderBy('article.uuid', 'DESC');
+  }
+
+  /** Uuids of the unscored articles, newest first (no content is loaded). */
+  private async findUnscoredUuids(
+    active: NewsletterEnum[],
+    limit?: number,
+  ): Promise<string[]> {
+    const query = this.unscoredQuery(active).select('article.uuid', 'uuid');
+    if (limit) query.limit(limit);
+    const rows = await query.getRawMany<{ uuid: string }>();
+    return rows.map((row) => row.uuid);
+  }
+
+  /**
+   * One page of unscored articles. Only the first SCORING_CONTENT_MAX_CHARS + 1
+   * characters of the content are selected: that is all the scorer sends (the
+   * extra character tells it to add the ellipsis).
+   */
+  private async findUnscoredPage(
+    active: NewsletterEnum[],
+    uuids: string[],
+  ): Promise<UnscoredArticle[]> {
+    const rows = await this.unscoredQuery(active)
       .select('article.uuid', 'uuid')
       .addSelect('article.url', 'url')
       .addSelect('article.title', 'title')
       .addSelect('article.source', 'source')
-      .addSelect('article.content', 'content')
+      .addSelect(
+        `LEFT(article.content, ${SCORING_CONTENT_MAX_CHARS + 1})`,
+        'content',
+      )
       .addSelect(
         'COALESCE(ARRAY_AGG(score.newsletter) FILTER (WHERE score.newsletter IS NOT NULL), ARRAY[]::varchar[])',
         'scored',
       )
-      .groupBy('article.uuid')
-      .having('COUNT(score.uuid) < :total', { total: active.length })
-      .orderBy('article.scrapedAt', 'DESC');
-    if (limit) query.limit(limit);
-    return query.getRawMany<UnscoredArticle>();
+      .where('article.uuid IN (:...uuids)', { uuids })
+      .getRawMany<UnscoredArticle>();
+    return rows.map((row) => ({ ...row, content: row.content ?? '' }));
   }
 
   /** Scores one article for the missing newsletters; returns the rows stored. */
