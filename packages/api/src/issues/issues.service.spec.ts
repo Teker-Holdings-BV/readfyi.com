@@ -134,6 +134,43 @@ describe('IssuesService', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  describe('with onlyMissing', () => {
+    it('never touches an existing unsent issue', async () => {
+      findOne.mockResolvedValue({ uuid: 'u1', sentAt: null });
+
+      const result = await service.draftIssues(now, { onlyMissing: true });
+
+      expect(result.map((r) => r.status)).toEqual(
+        newsletters.map(() => 'skipped-existing'),
+      );
+      expect(findTopForNewsletter).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it('still inserts an issue that does not exist', async () => {
+      const result = await service.draftIssues(now, { onlyMissing: true });
+
+      expect(result.map((r) => r.status)).toEqual(
+        newsletters.map(() => 'drafted'),
+      );
+      expect(insert).toHaveBeenCalledTimes(newsletters.length);
+    });
+
+    it('still reports an issue that was already sent', async () => {
+      findOne.mockResolvedValue({ uuid: 'u1', sentAt: new Date() });
+
+      const result = await service.draftIssues(now, { onlyMissing: true });
+
+      expect(result.map((r) => r.status)).toEqual(
+        newsletters.map(() => 'skipped-already-sent'),
+      );
+      expect(insert).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
   it('creates no row and logs an error when there are no articles', async () => {
     findTopForNewsletter.mockResolvedValue([]);
 

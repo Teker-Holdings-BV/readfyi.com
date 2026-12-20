@@ -5,13 +5,13 @@ milestone_name: milestone
 status: unknown
 stopped_at: context exhaustion at 75% (2026-12-19)
 last_updated: "2026-12-19T18:15:45.515Z"
-last_activity: 2026-12-19
-last_activity_desc: "Completed quick task 261219-oyi: Claude-written subject line and summaries in Draft step"
+last_activity: 2026-12-20
+last_activity_desc: "Completed quick task 261220-had: Fix Prepare pipeline OOM and catch up missed Prepare/Send runs"
 ---
 
 # Project State
 
-Last activity: 2026-12-19 - Completed quick task 261219-oyi: Claude-written subject line and summaries in Draft step
+Last activity: 2026-12-20 - Completed quick task 261220-had: Fix Prepare pipeline OOM and catch up missed Prepare/Send runs
 
 ### Blockers/Concerns
 
@@ -25,6 +25,7 @@ None.
 | 261208-1p0 | jev scored ingestion pipeline | 2026-12-08 | 7994c8e | [261208-1p0-jev-scored-ingestion-pipeline](./quick/261208-1p0-jev-scored-ingestion-pipeline/) |
 | 261219-m04 | draft issue step in prepare job | 2026-12-19 | bc45cb9 | [261219-m04-draft-issue-step-in-prepare-job](./quick/261219-m04-draft-issue-step-in-prepare-job/) |
 | 261219-oyi | Claude-written subject line and summaries in Draft step | 2026-12-19 | 292f007 | [261219-oyi-claude-written-subject-line-and-summarie](./quick/261219-oyi-claude-written-subject-line-and-summarie/) |
+| 261220-had | Fix Prepare pipeline OOM and catch up missed Prepare/Send runs | 2026-12-20 | 5054fa5 | [261220-had-fix-prepare-pipeline-oom-and-catch-up-mi](./quick/261220-had-fix-prepare-pipeline-oom-and-catch-up-mi/) |
 
 ## Session
 

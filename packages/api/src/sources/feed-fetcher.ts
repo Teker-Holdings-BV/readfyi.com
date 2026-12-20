@@ -13,25 +13,24 @@ export interface FeedItem {
 }
 
 const FETCH_TIMEOUT_MS = 15_000;
+/** Feeds with a larger body are skipped, so one huge feed can't exhaust memory. */
+export const MAX_FEED_BYTES = 5 * 1024 * 1024;
 const LINK_CHECK_TIMEOUT_MS = 10_000;
 
 // Some sites reject requests without a browser-like user agent.
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
+const FEED_ACCEPT =
+  'application/rss+xml, application/atom+xml, application/xml, text/xml, */*';
+
 // rss-parser parses content:encoded by default, but its Item type doesn't
-// declare the field.
+// declare the field. The body is downloaded by fetchFeedText (with a size cap
+// and timeout), so the parser only parses text.
 const parser = new Parser<
   Record<string, never>,
   { 'content:encoded'?: string; 'content:encodedSnippet'?: string }
->({
-  timeout: FETCH_TIMEOUT_MS,
-  headers: {
-    'User-Agent': USER_AGENT,
-    Accept:
-      'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
-  },
-});
+>();
 
 // Statuses that bot protection (Cloudflare etc.) returns for pages that do
 // exist in a browser, so they don't mean the link is broken.
@@ -92,11 +91,71 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-/** Fetches a feed and returns its items with plain-text content. */
-export async function fetchFeed(
+const limitError = (maxBytes: number) =>
+  new Error(
+    `Feed body is over the ${Math.round(maxBytes / (1024 * 1024))} MB limit`,
+  );
+
+/** Decodes bytes with the charset of the Content-Type header, else UTF-8. */
+function decodeBody(bytes: Uint8Array, contentType: string | null): string {
+  const charset = /charset\s*=\s*"?([^";\s]+)/i.exec(contentType ?? '')?.[1];
+  if (charset) {
+    try {
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      // Unknown label: fall back to UTF-8 below.
+    }
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+/**
+ * Downloads a feed as text. Aborts after FETCH_TIMEOUT_MS (the body read
+ * included) and rejects feeds over `maxBytes`, judged by Content-Length and by
+ * the bytes actually streamed, so the body is never held in full beyond the cap.
+ */
+export async function fetchFeedText(
+  url: string,
+  maxBytes = MAX_FEED_BYTES,
+): Promise<string> {
+  const res = await fetch(url, {
+    redirect: 'follow',
+    headers: { 'User-Agent': USER_AGENT, Accept: FEED_ACCEPT },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`Status code ${res.status}`);
+  }
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel();
+    throw limitError(maxBytes);
+  }
+  if (!res.body) return '';
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw limitError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return decodeBody(Buffer.concat(chunks), res.headers.get('content-type'));
+}
+
+/** Parses feed XML into items with plain-text content. */
+export async function parseFeed(
   source: Pick<CatalogSource, 'name' | 'feedUrl'>,
+  xml: string,
 ): Promise<FeedItem[]> {
-  const feed = await parser.parseURL(source.feedUrl);
+  const feed = await parser.parseString(xml);
 
   return feed.items
     .filter((item) => item.title?.trim() && item.link && isHttpUrl(item.link))
@@ -123,6 +182,13 @@ export async function fetchFeed(
         content,
       };
     });
+}
+
+/** Fetches a feed and returns its items with plain-text content. */
+export async function fetchFeed(
+  source: Pick<CatalogSource, 'name' | 'feedUrl'>,
+): Promise<FeedItem[]> {
+  return parseFeed(source, await fetchFeedText(source.feedUrl));
 }
 
 async function requestStatus(url: string, method: 'HEAD' | 'GET') {

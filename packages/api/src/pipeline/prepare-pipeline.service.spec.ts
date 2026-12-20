@@ -106,4 +106,56 @@ describe('PreparePipelineService', () => {
     finishScrape();
     expect((await first).ran).toBe(true);
   });
+
+  it('prepare() re-drafts existing issues', async () => {
+    await service.prepare();
+
+    expect(draftIssues).toHaveBeenCalledWith(expect.any(Date), {
+      onlyMissing: false,
+    });
+  });
+
+  it('prepareMissingDrafts() runs all four steps and drafts only missing issues', async () => {
+    const result = await service.prepareMissingDrafts();
+
+    expect(calls).toEqual(['scrape', 'cleanup', 'score', 'draft']);
+    expect(result.ran).toBe(true);
+    expect(draftIssues).toHaveBeenCalledWith(expect.any(Date), {
+      onlyMissing: true,
+    });
+  });
+
+  it('prepareMissingDrafts() joins a run that is already in flight', async () => {
+    let finishScrape!: () => void;
+    scrape.mockImplementation(
+      () => new Promise((resolve) => (finishScrape = () => resolve({}))),
+    );
+
+    const first = service.prepare();
+    const joined = service.prepareMissingDrafts();
+    finishScrape();
+
+    const [firstResult, joinedResult] = await Promise.all([first, joined]);
+    expect(joinedResult).toBe(firstResult);
+    expect(joinedResult.ran).toBe(true);
+    expect(scrape).toHaveBeenCalledTimes(1);
+    expect(draftIssues).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one run between concurrent prepareMissingDrafts() calls', async () => {
+    const [a, b] = await Promise.all([
+      service.prepareMissingDrafts(),
+      service.prepareMissingDrafts(),
+    ]);
+
+    expect(a).toBe(b);
+    expect(scrape).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a new run once the previous one has finished', async () => {
+    await service.prepareMissingDrafts();
+    await service.prepareMissingDrafts();
+
+    expect(scrape).toHaveBeenCalledTimes(2);
+  });
 });

@@ -13,6 +13,7 @@ import { NewslettersModule } from './newsletters/newsletters.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { IssuesModule } from './issues/issues.module';
 import { PipelineModule } from './pipeline/pipeline.module';
+import { CatchUpModule } from './pipeline/catch-up.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { PipelineModule } from './pipeline/pipeline.module';
     MetricsModule,
     IssuesModule,
     PipelineModule,
+    CatchUpModule,
   ],
   controllers: [AppController],
   providers: [AppService],

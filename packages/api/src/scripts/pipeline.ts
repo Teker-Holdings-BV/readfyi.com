@@ -21,6 +21,9 @@
  * the API, including the database), calls the same service method the cron
  * job calls, prints the summary as JSON and exits.
  *
+ * It never starts the startup catch-up (PIPELINE_CATCH_UP=false): a background
+ * Prepare/Send would be cut off by the explicit exit below.
+ *
  * Inside the production image there is no ts-node; run the compiled script:
  *   node dist/scripts/pipeline.js <step>
  */
@@ -127,6 +130,10 @@ async function main(argv: string[]): Promise<number> {
     console.error(USAGE);
     return 2;
   }
+
+  // A manual run must never start a background catch-up that process.exit
+  // would cut off mid-send.
+  process.env.PIPELINE_CATCH_UP = 'false';
 
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['log', 'warn', 'error'],

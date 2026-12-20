@@ -14,7 +14,9 @@ import {
   renderIssueHtml,
   renderIssuePlainText,
 } from 'src/issues/issue-content';
+import { IssuesEntity } from 'src/issues/issues.entity';
 import { IssuesService } from 'src/issues/issues.service';
+import { PreparePipelineService } from 'src/pipeline/prepare-pipeline.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 /**
@@ -48,6 +50,13 @@ interface RenderedIssue {
   text: string;
 }
 
+/** One newsletter's recipients and today's issue, looked up before sending. */
+interface SendEntry {
+  newsletter: NewsletterEnum;
+  recipients: { subscriberUuid: string; email: string }[];
+  issue: IssuesEntity | null;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 @Injectable()
@@ -60,6 +69,7 @@ export class NewsletterSenderService {
     private readonly subscriptionsService: SubscriptionsService,
     private readonly emailService: EmailService,
     private readonly issuesService: IssuesService,
+    private readonly prepare: PreparePipelineService,
   ) {}
 
   @Cron(NEWSLETTER_CRON, { name: 'newsletter', timeZone: NEWSLETTER_TIME_ZONE })
@@ -87,10 +97,26 @@ export class NewsletterSenderService {
     const issueDate = issueDateFor(new Date());
     const summaries: NewsletterRunSummary[] = [];
     try {
+      // Look up every newsletter first, so a missing issue is noticed (and
+      // Prepare run, once) before the first email goes out.
+      const entries: SendEntry[] = [];
       for (const newsletter of Object.values(NewsletterEnum)) {
+        const recipients =
+          await this.subscriptionsService.findActiveRecipients(newsletter);
+        const issue =
+          recipients.length > 0
+            ? await this.issuesService.findForDay(newsletter, issueDate)
+            : null;
+        entries.push({ newsletter, recipients, issue });
+      }
+      await this.draftMissingIssues(entries, issueDate);
+
+      for (const { newsletter, recipients, issue } of entries) {
         const summary = await this.sendNewsletter(
           newsletter,
           issueDate,
+          recipients,
+          issue,
           apiHost ?? 'http://localhost:3000',
           wwwHost ?? 'http://localhost:3001',
         );
@@ -103,14 +129,43 @@ export class NewsletterSenderService {
     return summaries;
   }
 
+  /**
+   * Fallback for a Prepare run that never happened (e.g. the app restarted
+   * across 09:00): when a newsletter with subscribers has no issue yet, runs
+   * Prepare once for all of them, drafting only the missing issues. Joins a
+   * Prepare run that is already in flight. An issue that is still missing
+   * afterwards is reported by sendNewsletter and skipped.
+   */
+  private async draftMissingIssues(entries: SendEntry[], issueDate: string) {
+    const missing = entries.filter((e) => e.recipients.length > 0 && !e.issue);
+    if (missing.length === 0) return;
+
+    this.logger.warn(
+      `No issue drafted for ${missing.map((e) => `"${e.newsletter}"`).join(', ')} on ${issueDate}; running Prepare once to draft the missing issues.`,
+    );
+    try {
+      await this.prepare.prepareMissingDrafts();
+    } catch (error) {
+      this.logger.error(
+        `Prepare before sending failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    for (const entry of missing) {
+      entry.issue = await this.issuesService.findForDay(
+        entry.newsletter,
+        issueDate,
+      );
+    }
+  }
+
   private async sendNewsletter(
     newsletter: NewsletterEnum,
     issueDate: string,
+    recipients: SendEntry['recipients'],
+    issue: IssuesEntity | null,
     apiHost: string,
     wwwHost: string,
   ): Promise<NewsletterRunSummary> {
-    const recipients =
-      await this.subscriptionsService.findActiveRecipients(newsletter);
     const summary: NewsletterRunSummary = {
       newsletter,
       recipients: recipients.length,
@@ -123,7 +178,6 @@ export class NewsletterSenderService {
       return { ...summary, skipped: 'no-subscribers' };
     }
 
-    const issue = await this.issuesService.findForDay(newsletter, issueDate);
     if (!issue) {
       this.logger.error(
         `No issue was drafted for "${newsletter}" on ${issueDate}; not sending this newsletter.`,
