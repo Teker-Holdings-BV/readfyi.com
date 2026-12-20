@@ -11,7 +11,7 @@ last_activity_desc: "Completed quick task 261220-had: Fix Prepare pipeline OOM a
 
 # Project State
 
-Last activity: 2026-12-20 - Completed quick task 261220-had: Fix Prepare pipeline OOM and catch up missed Prepare/Send runs
+Last activity: 2026-12-21 - Completed quick task 261221-0gy: /advertise global audience heading, open rate and CTR count-up stats
 
 ### Blockers/Concerns
 
@@ -26,6 +26,7 @@ None.
 | 261219-m04 | draft issue step in prepare job | 2026-12-19 | bc45cb9 | [261219-m04-draft-issue-step-in-prepare-job](./quick/261219-m04-draft-issue-step-in-prepare-job/) |
 | 261219-oyi | Claude-written subject line and summaries in Draft step | 2026-12-19 | 292f007 | [261219-oyi-claude-written-subject-line-and-summarie](./quick/261219-oyi-claude-written-subject-line-and-summarie/) |
 | 261220-had | Fix Prepare pipeline OOM and catch up missed Prepare/Send runs | 2026-12-20 | 5054fa5 | [261220-had-fix-prepare-pipeline-oom-and-catch-up-mi](./quick/261220-had-fix-prepare-pipeline-oom-and-catch-up-mi/) |
+| 261221-0gy | /advertise: global audience heading, open rate and CTR count-up stats | 2026-12-21 | 3fec946 | [261221-0gy-advertise-page-global-audience-heading-a](./quick/261221-0gy-advertise-page-global-audience-heading-a/) |
 
 ## Session
 

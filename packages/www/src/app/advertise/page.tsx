@@ -1,3 +1,4 @@
+import AudienceStats from "../components/Stats/AudienceStats";
 import TimezoneMap from "../components/TimezoneMap/TimezoneMap";
 
 export default function AdvertisePage() {
@@ -8,8 +9,9 @@ export default function AdvertisePage() {
         Please send an email to newsletter@marketer.readfyi.com if you&apos;re
         interested in sponsoring one of our newsletters.
       </p>
-      <h2>Where our readers are</h2>
+      <h2>A truly global audience</h2>
       <TimezoneMap />
+      <AudienceStats />
     </>
   );
 }
