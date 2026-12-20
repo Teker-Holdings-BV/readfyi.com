@@ -3,7 +3,9 @@
   margin: 0 0 1.5rem;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One equal column per stat, side by side at every width. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
 
@@ -48,6 +50,23 @@
   visibility: hidden;
 }
 
+/* Holds the number's place while it loads, so the row does not jump. */
+.placeholder {
+  display: inline-block;
+  width: 3.5ch;
+  height: 3rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+  font-size: 3rem;
+}
+
 .value[data-done="true"] {
   animation: pop 0.35s ease-out;
 }
@@ -65,24 +84,47 @@
   border: 0;
 }
 
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
 @keyframes pop {
   50% { transform: scale(1.12); }
 }
 
 @media (max-width: 600px) {
+  .root {
+    gap: 0.75rem;
+  }
+
   .value {
-    font-size: 2.25rem;
+    font-size: 2rem;
+  }
+
+  .placeholder {
+    height: 2.2rem;
+    font-size: 2rem;
   }
 }
 
-@media (max-width: 400px) {
-  .root {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
+@media (max-width: 420px) {
+  .value {
+    font-size: 1.6rem;
+  }
+
+  .placeholder {
+    height: 1.8rem;
+    font-size: 1.6rem;
+  }
+
+  .label {
+    font-size: 0.85rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .placeholder,
   .value[data-done="true"] {
     animation: none;
   }

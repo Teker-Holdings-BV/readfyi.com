@@ -1,10 +1,5 @@
-import Stats, { type StatItem } from "../components/Stats/Stats";
+import AudienceStats from "../components/Stats/AudienceStats";
 import TimezoneMap from "../components/TimezoneMap/TimezoneMap";
-
-const AUDIENCE_STATS: StatItem[] = [
-  { label: "Open rate", value: 35.76, decimals: 2, suffix: "%" },
-  { label: "CTR", value: 4.07, decimals: 2, suffix: "%" },
-];
 
 export default function AdvertisePage() {
   return (
@@ -16,7 +11,7 @@ export default function AdvertisePage() {
       </p>
       <h2>A truly global audience</h2>
       <TimezoneMap />
-      <Stats items={AUDIENCE_STATS} />
+      <AudienceStats />
     </>
   );
 }

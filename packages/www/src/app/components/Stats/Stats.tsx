@@ -6,7 +6,8 @@ import styles from "./Stats.module.css";
 
 export interface StatItem {
   label: string;
-  value: number;
+  /** Undefined while the value is still loading: a placeholder is shown. */
+  value: number | undefined;
   decimals?: number;
   suffix?: string;
 }
@@ -50,6 +51,17 @@ const Stat: React.FC<{ item: StatItem }> = ({ item }) => {
       }),
     [decimals],
   );
+  if (target === undefined) {
+    return (
+      <div ref={ref} className={styles.stat}>
+        <dt className={styles.label}>{label}</dt>
+        <dd>
+          <span className={styles.placeholder} aria-label={`Loading ${label}`} />
+        </dd>
+      </div>
+    );
+  }
+
   const finalText = formatter.format(target) + suffix;
   const currentText = formatter.format(value) + suffix;
 
