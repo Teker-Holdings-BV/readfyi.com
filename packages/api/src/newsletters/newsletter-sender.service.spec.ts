@@ -5,6 +5,7 @@ import { EmailService, SendEmailParams } from 'src/email/email.service';
 import { buildIssueMarkdown } from 'src/issues/issue-content';
 import { IssuesEntity } from 'src/issues/issues.entity';
 import { IssuesService } from 'src/issues/issues.service';
+import { PreparePipelineService } from 'src/pipeline/prepare-pipeline.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { NewsletterSenderService } from './newsletter-sender.service';
 
@@ -55,6 +56,7 @@ describe('NewsletterSenderService', () => {
   let findActiveRecipients: jest.Mock;
   let findForDay: jest.Mock;
   let markSent: jest.Mock;
+  let prepareMissingDrafts: jest.Mock;
   let logError: jest.SpyInstance;
   let config: Record<string, string | undefined>;
   let service: NewsletterSenderService;
@@ -78,11 +80,13 @@ describe('NewsletterSenderService', () => {
       Promise.resolve(issueFor(newsletter)),
     );
     markSent = jest.fn().mockResolvedValue(undefined);
+    prepareMissingDrafts = jest.fn().mockResolvedValue({ ran: true });
     service = new NewsletterSenderService(
       { get: (key: string) => config[key] } as unknown as ConfigService,
       { findActiveRecipients } as unknown as SubscriptionsService,
       { send } as unknown as EmailService,
       { findForDay, markSent } as unknown as IssuesService,
+      { prepareMissingDrafts } as unknown as PreparePipelineService,
     );
   });
 
@@ -379,5 +383,92 @@ describe('NewsletterSenderService', () => {
     send.mockClear();
     await service.sendNewsletters();
     expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  describe('when an issue is missing', () => {
+    /** The given newsletters have no issue until Prepare has run. */
+    const missingUntilPrepared = (...missing: NewsletterEnum[]) => {
+      let prepared = false;
+      prepareMissingDrafts.mockImplementation(() => {
+        prepared = true;
+        return Promise.resolve({ ran: true });
+      });
+      findForDay.mockImplementation((n: NewsletterEnum) =>
+        Promise.resolve(!prepared && missing.includes(n) ? null : issueFor(n)),
+      );
+    };
+
+    it('does not run Prepare when every issue exists', async () => {
+      await service.sendNewsletters();
+
+      expect(prepareMissingDrafts).not.toHaveBeenCalled();
+    });
+
+    it('runs Prepare once, before any email, then sends all newsletters', async () => {
+      missingUntilPrepared(NewsletterEnum.AI, NewsletterEnum.Founder);
+      send.mockImplementation(() => {
+        expect(prepareMissingDrafts).toHaveBeenCalledTimes(1);
+        return Promise.resolve({ messageId: 'id' });
+      });
+
+      const summaries = await service.sendNewsletters();
+
+      expect(prepareMissingDrafts).toHaveBeenCalledTimes(1);
+      expect(summaries.map((s) => s.sent)).toEqual([1, 1, 2]);
+      expect(markSent).toHaveBeenCalledTimes(3);
+    });
+
+    it('logs an error and skips an issue that is still missing after Prepare', async () => {
+      findForDay.mockImplementation((n: NewsletterEnum) =>
+        Promise.resolve(n === NewsletterEnum.AI ? null : issueFor(n)),
+      );
+
+      const summaries = await service.sendNewsletters();
+
+      expect(prepareMissingDrafts).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalledWith(
+        expect.stringContaining('No issue was drafted'),
+      );
+      expect(summaries[0]).toMatchObject({ sent: 0, skipped: 'no-issue' });
+      expect(sentEmails().map((e) => e.fromName)).toEqual([
+        'FYI: Founder',
+        'FYI: Marketer',
+        'FYI: Marketer',
+      ]);
+    });
+
+    it('does not run Prepare for a newsletter without subscribers', async () => {
+      findActiveRecipients.mockImplementation((n: NewsletterEnum) =>
+        Promise.resolve(
+          n === NewsletterEnum.AI ? [] : recipientsByNewsletter[n],
+        ),
+      );
+      findForDay.mockImplementation((n: NewsletterEnum) =>
+        Promise.resolve(n === NewsletterEnum.AI ? null : issueFor(n)),
+      );
+
+      await service.sendNewsletters();
+
+      expect(prepareMissingDrafts).not.toHaveBeenCalled();
+    });
+
+    it('still sends the newsletters that have issues when Prepare fails', async () => {
+      prepareMissingDrafts.mockRejectedValue(new Error('scrape exploded'));
+      findForDay.mockImplementation((n: NewsletterEnum) =>
+        Promise.resolve(n === NewsletterEnum.Founder ? null : issueFor(n)),
+      );
+
+      const summaries = await service.sendNewsletters();
+
+      expect(logError).toHaveBeenCalledWith(
+        'Prepare before sending failed: scrape exploded',
+      );
+      expect(summaries[1]).toMatchObject({ skipped: 'no-issue' });
+      expect(sentEmails().map((e) => e.fromName)).toEqual([
+        'FYI: AI',
+        'FYI: Marketer',
+        'FYI: Marketer',
+      ]);
+    });
   });
 });
