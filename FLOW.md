@@ -19,11 +19,11 @@ flowchart TD
         subgraph SCRAPE["1. Scrape · ArticleScraperService.scrape"]
             CSV[("src/assets/sources.csv")]
             S1["Load the source catalog<br/>keep enabled = true AND paywall = none"]
-            S2["Fetch all RSS/Atom feeds in parallel<br/>a failed feed is logged and skipped"]
-            S3["Keep items published in the last 48h<br/>plus undated items; dedupe by URL"]
-            S4["Drop URLs already in articles"]
+            S2["Fetch the RSS/Atom feeds, 3 at a time<br/>15 s timeout, 5 MB body limit (larger feeds are aborted)<br/>a failed or oversized feed is logged and skipped<br/>one log line when each feed starts and ends"]
+            S3["Per feed, as soon as it loads:<br/>keep items published in the last 48h<br/>plus undated items; dedupe by URL"]
+            S4["Drop URLs already in articles (SQL lookup)"]
             S5["Check each link; drop dead ones (404/5xx)"]
-            S6[("INSERT INTO articles<br/>url, title, full feed text,<br/>source, publishedAt, scrapedAt")]
+            S6[("INSERT INTO articles ... ON CONFLICT DO NOTHING<br/>url, title, full feed text,<br/>source, publishedAt, scrapedAt<br/>then the feed's items are released")]
             CSV --> S1 --> S2 --> S3 --> S4 --> S5 --> S6
         end
 
@@ -34,7 +34,7 @@ flowchart TD
         subgraph SCORE["3. Score · ArticleScoringService.scoreUnscoredArticles"]
             J0{"Is JEV_API_KEY set?"}
             JX["Log an error and score nothing"]
-            J1["Find articles missing an article_scores row<br/>for any active newsletter"]
+            J1["Find articles missing an article_scores row<br/>for any active newsletter (ids fixed at the start of the run)<br/>load them 50 at a time, content cut to the first ~4,000 chars"]
             AV[["NEWSLETTER_AVATARS<br/>@readfyi/shared"]]
             J2["ONE Jev request per article, with limited concurrency<br/>state: title, source, content (first ~4,000 chars)<br/>questions per missing newsletter:<br/>relevance Score (avatar, 10 levels)<br/>value Score (reader level, 10 levels: 101 → exceptional)<br/>clickAppeal Score (title pull in an inbox, 10 levels: no pull → irresistible)"]
             JEV(["TypeSafe Jev API<br/>POST /v1/systemone · jev-latest"])
@@ -49,7 +49,7 @@ flowchart TD
 
         subgraph DRAFT["4. Draft · IssuesService.draftIssues"]
             D0["For each newsletter in NewsletterEnum<br/>(one failing never stops the others)"]
-            D1{"Already sent today?"}
+            D1{"Already sent today?<br/>(catch-up and Send fallback: or already drafted?)"}
             D2["Leave it untouched"]
             D3["findTopForNewsletter: join articles + article_scores<br/>scored for this newsletter AND scraped in the last 24h<br/>(each article is eligible for exactly one issue)<br/>also reads clickAppeal and the first ~4,000 chars of content"]
             D4["rank = relevance × value / 100 × 0.5^(ageMinutes / 2880)<br/>age = publishedAt ?? scrapedAt<br/>sort by rank, newer first on a tie; take the top 10"]
@@ -87,13 +87,14 @@ flowchart TD
         N0["For each newsletter in NewsletterEnum"]
         N1["Load active subscribers<br/>none → skip this newsletter"]
         N2["Load today's issue (UTC day)"]
+        NF["Any newsletter with subscribers but no issue?<br/>run Prepare ONCE for this Send run, drafting only the missing issues<br/>(waits for a Prepare run that is already in progress), then load them again"]
         N3{"Issue found and not sent yet?"}
         N4["Log and skip this newsletter"]
         N5["Render markdown → plain text + HTML<br/>(raw HTML escaped)<br/>+ per-recipient unsubscribe footer"]
         N6["Send via SES, about 14 per second<br/>subject = issue title<br/>one-click unsubscribe headers"]
         N7[("UPDATE issues SET sentAt = now()<br/>after at least one email was sent")]
         SUBS(["Subscribers' inboxes"])
-        N0 --> N1 --> N2 --> N3
+        N0 --> N1 --> N2 --> NF --> N3
         N3 -- no --> N4
         N3 -- yes --> N5 --> N6 --> SUBS
         N6 --> N7
@@ -106,14 +107,30 @@ flowchart TD
     N7 -. "makes the issue public" .-> API
 ```
 
+## Recovering from a crash or restart
+
+The crons live in memory: if the API is down or restarting at 09:00 or 11:00 UTC, that run is missed. Two things make up for it:
+
+- **Startup catch-up** (`PipelineCatchUpService`, decision in `src/pipeline/catch-up.ts`). When the API starts, it runs in the background and never delays or fails startup:
+  - before 09:00 UTC: nothing.
+  - from 09:00: if a newsletter has no issue today, run Prepare, drafting only the missing issues.
+  - from 11:00 until 18:00 UTC (`CATCH_UP_SEND_CUTOFF_HOUR`): if today's issues are not all sent, run Send.
+  - from 18:00: unsent issues are not sent any more; a warning is logged. An evening email is worse than a skipped day.
+  - `PIPELINE_CATCH_UP=false` turns it off. The manual scripts (`pipeline:*`, `scrape:heap`) set it; set it in a local `.env` too when it has real mail credentials.
+- **Send fallback:** a Send run that finds a newsletter (with subscribers) without today's issue runs Prepare once, drafting only the missing issues, before sending.
+
+If an issue can never be drafted (e.g. nothing was scored), each restart after 09:00 runs Prepare again, including the paid Jev scoring calls.
+
+**Memory:** Prepare must fit in the container's heap (512 MB container, so a ~259 MB heap). Scrape keeps only 3 feeds in memory at a time, with each feed body limited to 5 MB, and Score loads 50 articles at a time. `NODE_ENV=development npm run scrape:heap` (in `packages/api`, against the local database) runs the real Scrape, prints the peak heap and fails above 200 MB.
+
 ## Notes
 
-- **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A second Prepare run that starts while one is still running is skipped.
+- **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A 09:00 run that starts while a Prepare run is still in progress is skipped; the catch-up and the Send fallback wait for the run in progress instead of starting a second one.
 - **clickAppeal picks the subject articles, not the ranking:** the 3 articles with the highest clickAppeal among an issue's 10 form the subject line (ranking ignores it). Rows scored before it was added have NULL (counted lowest) and are not rescored.
 - **Claude writes the subject and summaries:** one `claude-haiku-5-5` request per newsletter needs `ANTHROPIC_API_KEY` (next to `JEV_API_KEY`). The code, not Claude, chooses the 3 subject articles and assembles the exact subject; it validates Claude's output (indices, counts, one non-spam emoji each, no ALL CAPS or `!`). The whole subject must be 60-75 characters (each emoji counts as 1): a subject outside that range is retried once, and kept with a warning if the retry misses too. Summaries outside 350-500 characters are accepted with a warning. A failed request is retried once; after that (or without a key) the issue is drafted anyway with the date title and linked titles without summaries, and the Draft summary shows `writer: fallback`. Summaries are fully escaped in markdown, so they cannot inject links or HTML.
 - **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The subject (title) has no date; the `issueDate` column and the public URL carry the day. Only the fallback title (e.g. `Saturday, December 19, 2026`) is a date, computed in UTC so it matches the URL.
-- **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running Draft (or Prepare) overwrites an unsent issue, including manual edits. A sent issue is never touched.
+- **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running the 09:00 Prepare (or `npm run pipeline:draft`) overwrites an unsent issue, including manual edits. The catch-up and the Send fallback only draft missing issues, so they never overwrite an edit. A sent issue is never touched.
 - **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` after sending at least one email.
 - **Adding a newsletter:** add it to `NewsletterEnum` and add its avatar to `NEWSLETTER_AVATARS`. No migration is needed. Existing articles have no score row for the new newsletter, so the next Prepare run scores them.
 - **No repeats, without tracking:** Draft only considers articles scraped in the last 24h, i.e. by the latest Prepare run. Each URL is scraped once, so every article is eligible for exactly one issue. Issues store markdown only (no article references), so they outlive the 30-day article cleanup. Articles published between 09:00 and 11:00 UTC are first scraped the next morning, so they still get their one chance.
-- **No random fallback:** if scoring fails, Draft uses only what was already scored. A newsletter with nothing scored gets no issue (an error is logged), and Send then skips that newsletter.
+- **No random fallback:** if scoring fails, Draft uses only what was already scored. A newsletter with nothing scored gets no issue (an error is logged). Send then runs Prepare once to try again, and skips that newsletter if there is still no issue.
