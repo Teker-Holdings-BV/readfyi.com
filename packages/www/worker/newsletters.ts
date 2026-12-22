@@ -8,8 +8,10 @@ export interface Newsletter {
   label: string;
 }
 
+export const newsletterIds = Object.values(NewsletterEnum) as string[];
+
 /** Null for anything that is not a newsletter, such as the role landing pages. */
 export const findNewsletter = (id: string): Newsletter | null =>
-  (Object.values(NewsletterEnum) as string[]).includes(id)
+  newsletterIds.includes(id)
     ? { id, label: capitalizeFirst(enUS[id as NewsletterEnum]) }
     : null;

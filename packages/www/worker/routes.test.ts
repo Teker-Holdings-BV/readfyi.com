@@ -23,6 +23,15 @@ test("matches issue and archive paths", () => {
   });
 });
 
+test("matches the sitemap", () => {
+  assert.deepEqual(match("/sitemap.xml"), {
+    kind: "sitemap",
+    trailingSlash: false,
+  });
+  assert.equal(match("/sitemap.xml/"), null);
+  assert.equal(match("/newsletters/sitemap.xml"), null);
+});
+
 test("reports one trailing slash", () => {
   assert.equal(match("/newsletters/ai/issues/")?.trailingSlash, true);
   assert.equal(match("/newsletters/ai/issues/2026-12-19/")?.trailingSlash, true);

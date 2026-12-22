@@ -72,6 +72,8 @@ const seoHead = ({
     meta("name", "twitter:title", title),
     meta("name", "twitter:description", description),
     meta("name", "twitter:image", SHARE_IMAGE),
+    // PostHog, the only tracking here (src/lib/issue-analytics.ts).
+    `<script src="/issue-analytics.js" defer></script>`,
     `<script type="application/ld+json">${serializeJsonLd({
       "@context": "https://schema.org",
       "@graph": data,
@@ -88,14 +90,16 @@ const breadcrumbs = (...items: [name: string, url: string][]) => ({
   })),
 });
 
-const signupButton = ({ id, label }: Newsletter) =>
-  `<a class="button" href="/newsletters/${id}">Subscribe to FYI: ${escapeHtml(label)}</a>`;
+const signupButton = ({ id, label }: Newsletter, issueDate?: string) => {
+  const date = issueDate ? ` data-issue-date="${issueDate}"` : "";
+  return `<a class="button" href="/newsletters/${id}" data-signup data-newsletter="${id}"${date}>Subscribe to FYI: ${escapeHtml(label)}</a>`;
+};
 
 const shareLink = (name: string, url: string) =>
   `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${name}</a>`;
 
 const shareLinks = (url: string, title: string) =>
-  `<p class="share">Share: ${shareLink(
+  `<p class="share">Share:${shareLink(
     "LinkedIn",
     `https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url })}`,
   )}${shareLink(
@@ -153,7 +157,7 @@ export const renderIssuePage = (
 <p class="muted"><a href="${archive}">${escapeHtml(name)}</a> · ${time(issue.issueDate)}</p>
 ${renderMarkdown(issue.markdown)}</article>
 <div class="actions">
-${signupButton(newsletter)}
+${signupButton(newsletter, issue.issueDate)}
 ${shareLinks(url, issue.title)}
 </div>
 <nav class="pager" aria-label="More issues">

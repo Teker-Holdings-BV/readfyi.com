@@ -100,12 +100,25 @@ flowchart TD
         N6 --> N7
     end
 
-    API["GET /newsletters/:newsletter/issues/:date<br/>public, sent issues only<br/>(drafts and missing issues → 404)"]
+    API["API · public, sent issues only<br/>GET /newsletters/:newsletter/issues (newest first)<br/>GET /newsletters/:newsletter/issues/:date (with previous and next)<br/>(drafts and missing issues → 404)"]
+    WEB["readfyi.com · Cloudflare Worker + edge cache (packages/www/worker)<br/>/newsletters/:newsletter/issues (archive)<br/>/newsletters/:newsletter/issues/:date (issue page)<br/>/sitemap.xml (static URLs + every archive and issue)"]
+    READERS(["Readers and search engines"])
 
     PREPARE --> GAP --> SEND
     D8 -. "issues" .-> N2
     N7 -. "makes the issue public" .-> API
+    API -. "read on a cache miss or refresh" .-> WEB
+    WEB --> READERS
 ```
+
+## Public issue pages
+
+Every sent issue is a web page, rendered by a Cloudflare Worker from the public API. The rest of readfyi.com stays a static export. Details for developers are in [`packages/www/README.md`](packages/www/README.md).
+
+- **URLs:** `https://readfyi.com/newsletters/:newsletter/issues/:date` (the UTC day, `YYYY-MM-DD`), the archive at `/newsletters/:newsletter/issues`, and `/sitemap.xml`, which lists both without a site deploy.
+- **Corrections:** edit `issues.title` or `issues.markdown` in the database after sending; the email is not sent again. While the API is up, the page shows the change within 1 hour: a cached copy is fresh for 25 minutes, then served while it refreshes, up to 55 minutes, and a browser keeps it for 5 more.
+- **404:** an unknown newsletter, a role page such as `media-buyer`, an invalid date, a draft or a missing day get the site's 404 page. It is never cached at the edge, so today's issue is visible as soon as it is sent.
+- **API down:** a cached copy is still served, for up to 7 days. Without one the answer is 503 with `no-store`, and the page works again as soon as the API is back. The cache is per Cloudflare data center and may drop copies earlier.
 
 ## Recovering from a crash or restart
 

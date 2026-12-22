@@ -50,7 +50,8 @@ test("keeps a hostile title inert in the title, h1, attributes and JSON-LD", () 
   assert.equal(meta(html, "og:title"), escapeHtml(HOSTILE));
   assert.equal(meta(html, "twitter:title"), escapeHtml(HOSTILE));
   assert.equal(jsonLd(html)["@graph"][0].headline, HOSTILE);
-  assert.equal(html.match(/<\/script>/g)?.length, 1);
+  // The JSON-LD and the analytics script, nothing from the title.
+  assert.equal(html.match(/<\/script>/g)?.length, 2);
 });
 
 test("renders the date line, the canonical URL and the neighbours", () => {
@@ -120,6 +121,21 @@ test("lists issues in the given order, or says there are none", () => {
   assert.doesNotMatch(html, /noindex|No issues yet/);
   assert.equal(jsonLd(html)["@graph"][0]["@type"], "CollectionPage");
   assert.match(renderArchivePage(newsletter, []), /No issues yet\./);
+});
+
+test("loads the analytics script deferred and marks the signup button", () => {
+  const script = '<script src="/issue-analytics.js" defer></script>';
+  const page = renderIssuePage(newsletter, issue);
+  const archive = renderArchivePage(newsletter, []);
+
+  assert.ok(page.includes(script));
+  assert.ok(archive.includes(script));
+  assert.match(
+    page,
+    /class="button" href="\/newsletters\/marketer" data-signup data-newsletter="marketer" data-issue-date="2026-12-22">/,
+  );
+  assert.match(archive, /data-signup data-newsletter="marketer">/);
+  assert.doesNotMatch(renderUnavailablePage(), /<script/);
 });
 
 test("renders a branded page for an outage", () => {

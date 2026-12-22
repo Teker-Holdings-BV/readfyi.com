@@ -335,7 +335,11 @@ const assertInert = (response) => {
     assert.doesNotMatch(bare, /\son[a-z]+\s*=/i, tag);
     assert.doesNotMatch(tag, /(href|src)="\s*(javascript|data|vbscript):/i, tag);
     if (tag.startsWith("<script")) {
-      assert.match(tag, /^<script type="application\/ld\+json">$/, tag);
+      assert.match(
+        tag,
+        /^<script (type="application\/ld\+json"|src="\/issue-analytics\.js" defer)>$/,
+        tag,
+      );
     }
     if (tag.startsWith("<img")) {
       assert.match(tag, /src="\/img\/fyi-logo-dark-mode\.svg"/, tag);
@@ -344,6 +348,9 @@ const assertInert = (response) => {
 };
 
 // ---------------------------------------------------------------- checks
+
+const locations = (xml) =>
+  [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
 
 const ISSUE = "/newsletters/marketer/issues/2026-12-19";
 const ARCHIVE = "/newsletters/marketer/issues";
@@ -591,6 +598,99 @@ const checks = [
         headers: { "if-none-match": 'W/"other"' },
       });
       assert.equal(other.status, 200);
+    },
+  ],
+  [
+    "10. the sitemap has the static URLs and every sent issue",
+    async ({ wrangler }) => {
+      const sitemap = await wrangler.get("/sitemap.xml");
+      assert.equal(sitemap.status, 200);
+      assert.equal(sitemap.headers["content-type"], "application/xml");
+      assert.equal(sitemap.headers["x-fyi-cache"], "MISS");
+      assert.equal(sitemap.body.match(/<urlset/g).length, 1);
+      assert.equal(sitemap.body.match(/<\/urlset>/g).length, 1);
+
+      const exported = await readFile(path.join(OUT, "sitemap.xml"), "utf8");
+      const issues = (newsletter, ...dates) => {
+        const archive = `https://readfyi.com/newsletters/${newsletter}/issues`;
+        return [archive, ...dates.map((date) => `${archive}/${date}`)];
+      };
+      // No draft, and no archive URL for "ai", which has not sent anything.
+      assert.deepEqual(
+        locations(sitemap.body).sort(),
+        [
+          ...locations(exported),
+          ...issues("founder", "2026-12-19"),
+          ...issues(
+            "marketer",
+            "2026-12-17",
+            "2026-12-18", // the fallback issue
+            "2026-12-19",
+            "2026-12-20",
+          ),
+        ].sort(),
+      );
+
+      const cached = await untilHit(wrangler, "/sitemap.xml");
+      assert.equal(cached.body, sitemap.body);
+      const navigated = await wrangler.get("/sitemap.xml", {
+        headers: NAVIGATE,
+      });
+      assert.equal(navigated.status, 200);
+      assert.equal(navigated.body, sitemap.body);
+
+      const robots = await wrangler.get("/robots.txt");
+      await assertStatic(robots, "robots.txt");
+      includes(robots, "Sitemap: https://readfyi.com/sitemap.xml");
+    },
+  ],
+  [
+    "11. without the API the sitemap is the copy, else 503",
+    async ({ wrangler, stub }) => {
+      await stub.down();
+      const cached = await wrangler.get("/sitemap.xml");
+      assert.equal(cached.status, 200);
+      assert.equal(cached.headers["x-fyi-cache"], "HIT");
+
+      const fresh = await startWrangler(stub.url);
+      try {
+        const none = await fresh.get("/sitemap.xml");
+        assert.equal(none.status, 503);
+        assert.equal(none.headers["cache-control"], "no-store");
+        await stub.up();
+        assert.equal((await fresh.get("/sitemap.xml")).status, 200);
+      } finally {
+        await fresh.stop();
+      }
+    },
+  ],
+  [
+    "12. the analytics script is served and loaded deferred",
+    async ({ wrangler }) => {
+      const script = await wrangler.get("/issue-analytics.js");
+      assert.equal(script.status, 200);
+      assert.match(script.headers["content-type"], /javascript/);
+
+      for (const urlPath of [ISSUE, ARCHIVE]) {
+        const page = await wrangler.get(urlPath);
+        includes(page, '<script src="/issue-analytics.js" defer></script>');
+      }
+      includes(
+        await wrangler.get(ISSUE),
+        'data-signup data-newsletter="marketer" data-issue-date="2026-12-19"',
+      );
+
+      // Built with PostHog variables, the loader must be allowed by the CSP of
+      // the issue pages. The message does not repeat the configured host.
+      const loader = /script\.src = "([^"]+)"/.exec(script.body)?.[1];
+      if (loader) {
+        assert.ok(
+          /^https:\/\/[^/]+\.posthog\.com\//.test(loader),
+          "NEXT_PUBLIC_POSTHOG_HOST is not a posthog.com host, so the CSP blocks it",
+        );
+      } else {
+        console.log("     (built without PostHog variables: empty script)");
+      }
     },
   ],
 ];

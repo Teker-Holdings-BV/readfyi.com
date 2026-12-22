@@ -1,6 +1,7 @@
 /**
- * Renders the issue and archive pages in front of the static export. Only the
- * paths in wrangler.jsonc `run_worker_first` reach this Worker.
+ * Renders the issue pages, the archive pages and the sitemap in front of the
+ * static export. Only the paths in wrangler.jsonc `run_worker_first` reach
+ * this Worker.
  */
 
 import { fetchIssue, fetchIssueList } from "./api.ts";
@@ -12,13 +13,14 @@ import {
   type ServedPage,
 } from "./cache.ts";
 import { SITE_URL } from "./html.ts";
-import { findNewsletter } from "./newsletters.ts";
+import { findNewsletter, newsletterIds } from "./newsletters.ts";
 import {
   renderArchivePage,
   renderIssuePage,
   renderUnavailablePage,
 } from "./pages.ts";
 import { matchRoute, type Route } from "./routes.ts";
+import { buildSitemap } from "./sitemap.ts";
 
 const HTML = "text/html; charset=utf-8";
 
@@ -29,8 +31,31 @@ const SECURITY_HEADERS = {
     "script-src 'self' https://*.posthog.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'",
 };
 
+/**
+ * The exported sitemap stays the list of static URLs. One failing list fails
+ * the whole render, so an incomplete sitemap is never cached.
+ */
+const renderSitemap = async (env: Env): Promise<Page> => {
+  const [file, ...lists] = await Promise.all([
+    env.ASSETS.fetch(new Request(`${SITE_URL}/sitemap.xml`)),
+    ...newsletterIds.map(async (newsletter) => ({
+      newsletter,
+      issues: await fetchIssueList(env.NEXT_PUBLIC_API_HOST, newsletter),
+    })),
+  ]);
+  if (file.status !== 200) {
+    throw new Error(`The static sitemap answered ${file.status}`);
+  }
+  return {
+    body: buildSitemap(await file.text(), lists),
+    contentType: "application/xml",
+  };
+};
+
 /** Null when the issue does not exist; throws when the API fails. */
 const render = async (route: Route, env: Env): Promise<Page | null> => {
+  if (route.kind === "sitemap") return renderSitemap(env);
+
   const { newsletter } = route;
   if (route.kind === "archive") {
     const issues = await fetchIssueList(env.NEXT_PUBLIC_API_HOST, newsletter.id);

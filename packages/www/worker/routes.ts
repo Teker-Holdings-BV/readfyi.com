@@ -9,7 +9,8 @@ export type Route =
       date: string;
       trailingSlash: boolean;
     }
-  | { kind: "archive"; newsletter: Newsletter; trailingSlash: boolean };
+  | { kind: "archive"; newsletter: Newsletter; trailingSlash: boolean }
+  | { kind: "sitemap"; trailingSlash: false };
 
 /** A real calendar day written as 'YYYY-MM-DD', the same rule as in the API. */
 export const isIssueDate = (value: unknown): value is string => {
@@ -26,6 +27,10 @@ export const matchRoute = (
   pathname: string,
   findNewsletter: (id: string) => Newsletter | null,
 ): Route | null => {
+  if (pathname === "/sitemap.xml") {
+    return { kind: "sitemap", trailingSlash: false };
+  }
+
   const [, id, date, slash] = PATH.exec(pathname) ?? [];
   const newsletter = id ? findNewsletter(id) : null;
   if (!newsletter) return null;

@@ -1,6 +1,7 @@
 // Deploys the static Next.js export (`output: 'export'` → ./out) as a Worker
 // with static assets. Build first: `npm run build` at the repo root.
-// worker/index.ts renders the newsletter issue pages in front of the export.
+// worker/index.ts renders the newsletter issue pages and the sitemap in front of
+// the export.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "www-readfyi-com",
@@ -15,8 +16,13 @@
     "not_found_handling": "404-page",
     // The only paths that run the Worker; all others are served as static
     // files. Without this, browser navigations to these paths would get the
-    // 404 page instead of reaching the Worker.
-    "run_worker_first": ["/newsletters/*/issues", "/newsletters/*/issues/*"]
+    // 404 page instead of reaching the Worker. The exported sitemap.xml is the
+    // Worker's input: it adds the issues to it.
+    "run_worker_first": [
+      "/newsletters/*/issues",
+      "/newsletters/*/issues/*",
+      "/sitemap.xml"
+    ]
   },
   "vars": {
     // The API the issue pages are read from. In `wrangler dev`, a value in .env
