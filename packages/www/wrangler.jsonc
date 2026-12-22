@@ -1,14 +1,36 @@
-// Deploys the static Next.js export (`output: 'export'` → ./out) as a
-// Worker with static assets. Build first: `npm run build` at the repo root.
+// Deploys the static Next.js export (`output: 'export'` → ./out) as a Worker
+// with static assets. Build first: `npm run build` at the repo root.
+// worker/index.ts renders the newsletter issue pages and the sitemap in front of
+// the export.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "www-readfyi-com",
   "compatibility_date": "2026-11-01",
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
     // /advertise serves advertise.html
     "html_handling": "auto-trailing-slash",
     // Unknown paths serve Next's 404.html with a 404 status
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    // The only paths that run the Worker; all others are served as static
+    // files. Without this, browser navigations to these paths would get the
+    // 404 page instead of reaching the Worker. The exported sitemap.xml is the
+    // Worker's input: it adds the issues to it.
+    "run_worker_first": [
+      "/newsletters/*/issues",
+      "/newsletters/*/issues/*",
+      "/sitemap.xml"
+    ]
+  },
+  "vars": {
+    // The API the issue pages are read from. In `wrangler dev`, a value in .env
+    // overrides this one.
+    "NEXT_PUBLIC_API_HOST": "https://api.readfyi.com"
+  },
+  // Part of the cache key, so a new deploy starts with freshly rendered pages
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
   }
 }

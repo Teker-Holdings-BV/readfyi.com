@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NewsletterEnum } from '@readfyi/shared';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, LessThan, MoreThan, Not, Repository } from 'typeorm';
 import { RankedArticle } from '../sources/article-ranking';
 import { ArticlesService } from '../sources/articles.service';
 import {
@@ -39,6 +39,13 @@ export interface DraftIssueSummary {
   error?: string;
   /** Who wrote the subject and summaries; 'fallback' means Claude failed. */
   writer?: 'claude' | 'fallback';
+}
+
+/** A link to another issue of the same newsletter. */
+export interface IssueLink {
+  /** The UTC day, 'YYYY-MM-DD'. */
+  issueDate: string;
+  title: string;
 }
 
 @Injectable()
@@ -225,6 +232,51 @@ export class IssuesService {
     return this.issues.findOne({
       where: { newsletter, issueDate, sentAt: Not(IsNull()) },
     });
+  }
+
+  /**
+   * All sent issues, newest first. The markdown is left out because the list
+   * can hold years of issues.
+   */
+  listPublished(newsletter: NewsletterEnum): Promise<IssuesEntity[]> {
+    return this.issues.find({
+      where: { newsletter, sentAt: Not(IsNull()) },
+      order: { issueDate: 'DESC' },
+      // uuid is required: without the primary key TypeORM merges all rows
+      // into one entity.
+      select: { uuid: true, issueDate: true, title: true, sentAt: true },
+    });
+  }
+
+  /** The closest sent issues before and after a day. */
+  async findNeighbours(
+    newsletter: NewsletterEnum,
+    issueDate: string,
+  ): Promise<{ previous: IssueLink | null; next: IssueLink | null }> {
+    const [previous, next] = await Promise.all([
+      this.issues.findOne({
+        where: {
+          newsletter,
+          issueDate: LessThan(issueDate),
+          sentAt: Not(IsNull()),
+        },
+        order: { issueDate: 'DESC' },
+        select: { uuid: true, issueDate: true, title: true },
+      }),
+      this.issues.findOne({
+        where: {
+          newsletter,
+          issueDate: MoreThan(issueDate),
+          sentAt: Not(IsNull()),
+        },
+        order: { issueDate: 'ASC' },
+        select: { uuid: true, issueDate: true, title: true },
+      }),
+    ]);
+    // Only the public fields: the uuid never leaves the service.
+    const link = (issue: IssuesEntity | null): IssueLink | null =>
+      issue && { issueDate: issue.issueDate, title: issue.title };
+    return { previous: link(previous), next: link(next) };
   }
 
   async markSent(uuid: string, sentAt = new Date()): Promise<void> {

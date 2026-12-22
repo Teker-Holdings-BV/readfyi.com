@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NewsletterEnum } from '@readfyi/shared';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, LessThan, MoreThan, Not, Repository } from 'typeorm';
 import { ArticlesService } from '../sources/articles.service';
 import { buildIssueMarkdown, formatIssueTitle } from './issue-content';
 import { IssueWriterService } from './issue-writer.service';
@@ -24,6 +24,7 @@ describe('IssuesService', () => {
   const newsletters = Object.values(NewsletterEnum);
 
   let findOne: jest.Mock;
+  let find: jest.Mock;
   let insert: jest.Mock;
   let update: jest.Mock;
   let findTopForNewsletter: jest.Mock;
@@ -39,13 +40,14 @@ describe('IssuesService', () => {
       .mockImplementation(() => undefined);
 
     findOne = jest.fn().mockResolvedValue(null);
+    find = jest.fn().mockResolvedValue([]);
     insert = jest.fn().mockResolvedValue(undefined);
     update = jest.fn().mockResolvedValue({ affected: 1 });
     findTopForNewsletter = jest.fn().mockResolvedValue(top);
     write = jest.fn().mockResolvedValue(written);
 
     service = new IssuesService(
-      { findOne, insert, update } as unknown as Repository<IssuesEntity>,
+      { findOne, find, insert, update } as unknown as Repository<IssuesEntity>,
       { findTopForNewsletter } as unknown as ArticlesService,
       { write } as unknown as IssueWriterService,
     );
@@ -234,5 +236,67 @@ describe('IssuesService', () => {
     expect(
       await service.findPublished(NewsletterEnum.AI, '2026-12-19'),
     ).toBeNull();
+  });
+
+  it('lists sent issues newest first, without the markdown', async () => {
+    const rows = [{ uuid: 'u2' }, { uuid: 'u1' }];
+    find.mockResolvedValue(rows);
+
+    expect(await service.listPublished(NewsletterEnum.AI)).toBe(rows);
+    expect(find).toHaveBeenCalledWith({
+      where: { newsletter: NewsletterEnum.AI, sentAt: Not(IsNull()) },
+      order: { issueDate: 'DESC' },
+      // Without uuid (the primary key) TypeORM merges all rows into one.
+      select: { uuid: true, issueDate: true, title: true, sentAt: true },
+    });
+  });
+
+  it('finds the sent issues before and after a day, without their uuid', async () => {
+    findOne
+      .mockResolvedValueOnce({
+        uuid: 'u1',
+        issueDate: '2026-12-18',
+        title: 'Friday',
+      })
+      .mockResolvedValueOnce({
+        uuid: 'u3',
+        issueDate: '2026-12-21',
+        title: 'Monday',
+      });
+
+    const result = await service.findNeighbours(
+      NewsletterEnum.AI,
+      '2026-12-19',
+    );
+
+    expect(result).toStrictEqual({
+      previous: { issueDate: '2026-12-18', title: 'Friday' },
+      next: { issueDate: '2026-12-21', title: 'Monday' },
+    });
+    expect(findOne).toHaveBeenCalledTimes(2);
+    expect(findOne).toHaveBeenNthCalledWith(1, {
+      where: {
+        newsletter: NewsletterEnum.AI,
+        issueDate: LessThan('2026-12-19'),
+        sentAt: Not(IsNull()),
+      },
+      order: { issueDate: 'DESC' },
+      select: { uuid: true, issueDate: true, title: true },
+    });
+    expect(findOne).toHaveBeenNthCalledWith(2, {
+      where: {
+        newsletter: NewsletterEnum.AI,
+        issueDate: MoreThan('2026-12-19'),
+        sentAt: Not(IsNull()),
+      },
+      order: { issueDate: 'ASC' },
+      select: { uuid: true, issueDate: true, title: true },
+    });
+  });
+
+  it('returns null where there is no neighbouring issue', async () => {
+    expect(
+      await service.findNeighbours(NewsletterEnum.AI, '2026-12-19'),
+    ).toStrictEqual({ previous: null, next: null });
   });
 });
