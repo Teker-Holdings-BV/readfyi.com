@@ -261,6 +261,7 @@ export class NewsletterSenderService {
       subject: rendered.title,
       htmlBody: [
         rendered.html,
+        `<p>PS: How would you rate this issue from 1 to 10? Just reply to this email with a number.</p>`,
         `<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: ${label}. `,
         `<a href="${manageLink}" style="color:#666">Unsubscribe or manage your subscriptions</a>.</p>`,
       ].join(''),
@@ -268,6 +269,7 @@ export class NewsletterSenderService {
         rendered.text,
         '',
         '--',
+        `PS: How would you rate this issue from 1 to 10? Just reply to this email with a number.`,
         `You receive this because you subscribed to FYI: ${label}.`,
         `Unsubscribe or manage your subscriptions: ${manageLink}`,
         '',
