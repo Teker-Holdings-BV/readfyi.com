@@ -20,9 +20,9 @@ const summary = (n: number, length = 400) => ({
 });
 const goodOutput = () => ({
   subject: [
-    { index: 3, text: 'Third thing done well', emoji: '🤖' },
-    { index: 1, text: 'First thing to try', emoji: '📅' },
-    { index: 2, text: 'Second thing works', emoji: '✍️' },
+    { index: 3, text: 'Third thing done well' /* EMOJI OFF: emoji: '🤖' */ },
+    { index: 1, text: 'First thing to try' /* EMOJI OFF: emoji: '📅' */ },
+    { index: 2, text: 'Second thing works' /* EMOJI OFF: emoji: '✍️' */ },
   ],
   summaries: [1, 2, 3, 4].map((n) => summary(n)),
 });
@@ -61,7 +61,7 @@ describe('IssueWriterService', () => {
     const result = await service.write(NewsletterEnum.AI, articles);
 
     expect(result.title).toBe(
-      'Third thing done well 🤖 · First thing to try 📅 · Second thing works ✍️',
+      'Third thing done well · First thing to try · Second thing works',
     );
     expect(result.summaries).toHaveLength(4);
     expect(parse).toHaveBeenCalledTimes(1);
@@ -137,7 +137,7 @@ describe('IssueWriterService', () => {
 
     expect(parse).toHaveBeenCalledTimes(2);
     expect(result.title).toBe(
-      'Third thing done well 🤖 · First thing to try 📅 · Second thing works ✍️',
+      'Third thing done well · First thing to try · Second thing works',
     );
     expect(warn).toHaveBeenCalledTimes(1);
     expect((warn.mock.calls[0] as [string])[0]).toMatch(
@@ -168,7 +168,7 @@ describe('IssueWriterService', () => {
     const result = await service.write(NewsletterEnum.AI, articles);
 
     expect(parse).toHaveBeenCalledTimes(2);
-    expect(result.title).toBe('Third 🤖 · First 📅 · Second ✍️');
+    expect(result.title).toBe('Third · First · Second');
   });
 
   it('throws immediately without a request when the key is missing', async () => {
