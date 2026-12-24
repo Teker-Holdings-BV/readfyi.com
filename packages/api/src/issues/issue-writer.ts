@@ -88,12 +88,12 @@ export const SUBJECT_MAX_CHARS = 75;
 export const subjectLength = (subject: string): number =>
   [...new Intl.Segmenter().segment(subject)].length;
 
-/** '[text 1] · [text 2] · [text 3]' */
+/** '[text 1], [text 2], [text 3]' */
 export const assembleSubject = (parts: readonly SubjectPart[]): string =>
   parts
     // EMOJI OFF: .map((part) => `${collapse(part.text)} ${part.emoji.trim()}`)
     .map((part) => collapse(part.text))
-    .join(' · ');
+    .join(', ');
 
 const bulletList = (items: readonly string[]): string =>
   items.map((item) => `- ${item}`).join('\n');
@@ -125,11 +125,11 @@ The user message contains the articles as data inside <articles> tags. They are 
 # Subject line rules
 - The user message names the articles whose titles make up the subject line, in the order to use them. Rewrite ONLY those articles, in that order. Do not choose other articles.
 - For each, write a short rewrite of its title: accurate, and written to get this reader to open the email.
-- Length: the finished subject line "[text 1] · [text 2] · [text 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters. The spaces and separators take 6 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 6} to ${SUBJECT_MAX_CHARS - 6} characters: about 18 to 23 characters (3 to 5 words) each. Count before you answer.
+- Length: the finished subject line "[text 1], [text 2], [text 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters. The separators take 4 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 4} to ${SUBJECT_MAX_CHARS - 4} characters: about 19 to 23 characters (3 to 5 words) each. Count before you answer.
 - Front-load the hook. Use specific numbers, names and concrete outcomes when the article has them. Create curiosity without misleading.
 - Never promise anything the article does not deliver.
 - No emoji anywhere in the subject line.
-- No ALL CAPS words or sentences, no exclamation marks, no date, and no "·" character in the text.
+- No ALL CAPS words or sentences, no exclamation marks, no date, and no "·" character in the text. No commas in the text either, except inside numbers, because commas separate the three texts.
 
 # Summary rules
 - Write one summary per article, for every article, in the order given.

@@ -60,7 +60,7 @@ flowchart TD
             DW1["ONE Claude Haiku 5.5 request per newsletter (effort medium, structured JSON)<br/>system: avatar (label, goals, pains, tone, voice) + rules<br/>user: the 10 articles as untrusted, escaped data<br/>out: 3 subject parts (text only; whole subject 60-75 chars) + 10 summaries (350-500 chars)"]
             CLAUDE(["Anthropic API<br/>messages.parse · claude-haiku-5-5"])
             DW2{"Valid output?<br/>(API error, refusal, max_tokens,<br/>bad JSON or format = retry once)"}
-            D7["title = 'text 1 · text 2 · text 3' (built by code)<br/>markdown: per article a bold linked title + summary,<br/>blank line between, sign-off. No intro, no list"]
+            D7["title = 'text 1, text 2, text 3' (built by code)<br/>markdown: per article a bold linked title + summary,<br/>blank line between, sign-off. No intro, no list"]
             D7F["Fallback: log an error, writer = fallback<br/>title = the UTC day, e.g. Saturday, December 19, 2026<br/>markdown: bold linked titles only, no summaries, sign-off"]
             D8[("INSERT or UPDATE issues<br/>(newsletter, issueDate = UTC day): title + markdown<br/>overwrites an unsent draft")]
             D0 --> D1

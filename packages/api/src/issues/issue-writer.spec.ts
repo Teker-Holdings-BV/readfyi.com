@@ -43,14 +43,14 @@ describe('issue-writer', () => {
   });
 
   describe('assembleSubject', () => {
-    it('joins the texts with a middle dot', () => {
+    it('joins the texts with a comma', () => {
       expect(
         assembleSubject([
           { text: ' A  b ' /* EMOJI OFF: emoji: '🧪' */ },
           { text: 'B' /* EMOJI OFF: emoji: '📈' */ },
           { text: 'C' /* EMOJI OFF: emoji: '🛠️' */ },
         ]),
-      ).toBe('A b · B · C');
+      ).toBe('A b, B, C');
     });
   });
 
@@ -76,7 +76,7 @@ describe('issue-writer', () => {
 
     it('accepts a correct output and returns trimmed summaries in order', () => {
       expect(run(good())).toEqual({
-        title: 'Claude ships agents · Cut meetings by half · A better prompt',
+        title: 'Claude ships agents, Cut meetings by half, A better prompt',
         summaries: ['Summary 1', 'Summary 2', 'Summary 3'],
       });
     });
