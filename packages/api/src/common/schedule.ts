@@ -12,9 +12,8 @@
  * The gap between them is reserved for editorial changes before sending.
  *
  * Crons live in memory, so a restart across 09:00 or 11:00 skips that run. On
- * startup the catch-up (pipeline/catch-up.ts) makes up for it: Prepare after
- * PREPARE_CRON's time, Send between SEND_CRON's time and
- * CATCH_UP_SEND_CUTOFF_HOUR.
+ * startup the catch-up (pipeline/catch-up.ts) makes up for a missed Prepare.
+ * It never sends: a missed Send is only logged, and can be run by hand.
  */
 export const PIPELINE_TIME_ZONE = 'UTC';
 
@@ -22,12 +21,6 @@ export const PIPELINE_TIME_ZONE = 'UTC';
 export const PREPARE_CRON = '0 9 * * *';
 /** Sends the newsletters. Daily at 11:00 UTC. */
 export const SEND_CRON = '0 11 * * *';
-
-/**
- * The UTC hour after which the startup catch-up no longer sends: a newsletter
- * that arrives in the evening is worse than one skipped day.
- */
-export const CATCH_UP_SEND_CUTOFF_HOUR = 18;
 
 /**
  * The time of day of a daily cron ('m h * * *', integer minute and hour), so

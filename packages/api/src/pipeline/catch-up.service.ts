@@ -1,10 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NewsletterEnum } from '@readfyi/shared';
-import { CATCH_UP_SEND_CUTOFF_HOUR } from '../common/schedule';
 import { issueDateFor } from '../issues/issue-content';
 import { IssuesService } from '../issues/issues.service';
-import { NewsletterSenderService } from '../newsletters/newsletter-sender.service';
 import { DayIssue, planCatchUp } from './catch-up';
 import { PreparePipelineService } from './prepare-pipeline.service';
 
@@ -12,13 +10,14 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * Makes up for a Prepare or Send run that a restart made the in-memory crons
- * miss. On startup, in the background, it follows planCatchUp: Prepare (only
- * the missing drafts) after 09:00 UTC, Send between 11:00 and 18:00 UTC.
+ * Makes up for a Prepare run that a restart made the in-memory cron miss. On
+ * startup, in the background, it follows planCatchUp: Prepare (only the missing
+ * drafts) after 09:00 UTC. It never sends, so a restart can't email
+ * subscribers; unsent issues after 11:00 UTC are only logged.
  *
  * It never blocks or fails startup. Set PIPELINE_CATCH_UP=false to switch it
- * off (the manual scripts do; a local `start:dev` with real mail credentials
- * and a seeded database may want it too).
+ * off (the manual scripts do; a local `start:dev` may want it too, because
+ * Prepare makes paid API calls).
  */
 @Injectable()
 export class PipelineCatchUpService implements OnApplicationBootstrap {
@@ -27,7 +26,6 @@ export class PipelineCatchUpService implements OnApplicationBootstrap {
   constructor(
     private readonly config: ConfigService,
     private readonly prepare: PreparePipelineService,
-    private readonly sender: NewsletterSenderService,
     private readonly issues: IssuesService,
   ) {}
 
@@ -50,24 +48,16 @@ export class PipelineCatchUpService implements OnApplicationBootstrap {
         `Startup catch-up: no issue yet for ${plan.missing.join(', ')} on ${issueDateFor(new Date())}; running Prepare for the missing issues.`,
       );
       await this.prepare.prepareMissingDrafts();
-      // Prepare takes a while: decide about Send on the state and time after it.
+      // Prepare takes a while: report on the state and time after it.
       plan = planCatchUp(new Date(), await this.readTodaysIssues());
     }
 
-    if (plan.send) {
+    if (plan.unsent.length > 0) {
       this.logger.warn(
-        "Startup catch-up: today's issues are not sent yet; running Send.",
+        `Startup catch-up: today's issues for ${plan.unsent.join(', ')} are not sent, and a restart never sends them. To send them today, run "npm run pipeline:send".`,
       );
-      // Send skips issues that were already sent, and has its own fallback for
-      // issues that are still missing.
-      await this.sender.sendNewsletters();
-    } else if (plan.tooLateToSend) {
-      this.logger.warn(
-        `Startup catch-up: today's issues are not sent yet, but it is past ${CATCH_UP_SEND_CUTOFF_HOUR}:00 UTC, so they are not sent.`,
-      );
-    } else {
-      this.logger.log('Startup catch-up: nothing to do.');
     }
+    this.logger.log('Startup catch-up finished.');
   }
 
   private async readTodaysIssues(): Promise<DayIssue[]> {

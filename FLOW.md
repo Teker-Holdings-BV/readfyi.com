@@ -122,14 +122,13 @@ Every sent issue is a web page, rendered by a Cloudflare Worker from the public 
 
 ## Recovering from a crash or restart
 
-The crons live in memory: if the API is down or restarting at 09:00 or 11:00 UTC, that run is missed. Two things make up for it:
+The crons live in memory: if the API is down or restarting at 09:00 or 11:00 UTC, that run is missed. Two things make up for a missed Prepare. Nothing makes up for a missed Send automatically:
 
 - **Startup catch-up** (`PipelineCatchUpService`, decision in `src/pipeline/catch-up.ts`). When the API starts, it runs in the background and never delays or fails startup:
   - before 09:00 UTC: nothing.
   - from 09:00: if a newsletter has no issue today, run Prepare, drafting only the missing issues.
-  - from 11:00 until 18:00 UTC (`CATCH_UP_SEND_CUTOFF_HOUR`): if today's issues are not all sent, run Send.
-  - from 18:00: unsent issues are not sent any more; a warning is logged. An evening email is worse than a skipped day.
-  - `PIPELINE_CATCH_UP=false` turns it off. The manual scripts (`pipeline:*`, `scrape:heap`) set it; set it in a local `.env` too when it has real mail credentials.
+  - it never runs Send, so a restart can't email subscribers. From 11:00, unsent issues are only logged as a warning. To send them that day, run `npm run pipeline:send`; otherwise that day's issue is skipped.
+  - `PIPELINE_CATCH_UP=false` turns it off. The manual scripts (`pipeline:*`, `scrape:heap`) set it; set it in a local `.env` too to avoid paid API calls on startup.
 - **Send fallback:** a Send run that finds a newsletter (with subscribers) without today's issue runs Prepare once, drafting only the missing issues, before sending.
 
 If an issue can never be drafted (e.g. nothing was scored), each restart after 09:00 runs Prepare again, including the paid Jev scoring calls.
