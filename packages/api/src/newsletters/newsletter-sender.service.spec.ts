@@ -172,22 +172,47 @@ describe('NewsletterSenderService', () => {
     }
   });
 
-  it('sends the rendered issue followed by the unsubscribe footer', async () => {
-    await service.sendNewsletters();
+  const sendOn = async (now: string) => {
+    jest.useFakeTimers({ now: new Date(now), advanceTimers: true });
+    try {
+      return await service.sendNewsletters();
+    } finally {
+      jest.useRealTimers();
+    }
+  };
+
+  it('sends the header links, the rendered issue, the PS and the unsubscribe footer', async () => {
+    await sendOn('2026-12-19T11:00:00Z');
     const email = sentEmails()[0];
 
     expect(email.htmlBody).toMatch(
-      /^(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p><a href="https:\/\/www\.linkedin\.com\/in\/halil-teker">Halil<\/a> from FYI<\/p>\n<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
+      /^<div style="display:none[^>]*>Article 1(&#847;&zwnj;&nbsp;)+<\/div><p style="text-align:center;color:#666"><a [^>]+>Subscribe<\/a> \| <a [^>]+>View online<\/a><\/p>\n(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p><a href="https:\/\/www\.linkedin\.com\/in\/halil-teker">Halil<\/a> from FYI<\/p>\n<p>PS: How would you rate this issue [^<]+<\/p><p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\. /,
     );
     expect(email.htmlBody).toContain(
       '<p><strong><a href="https://example.com/1">Article 1</a></strong></p>',
     );
     expect(email.plainTextContent).toMatch(
-      /^Article 1\nhttps:\/\/example\.com\/1\n\nArticle 2\n/,
+      /^Subscribe: https:\/\/readfyi\.com\/newsletters\/ai\nView online: https:\/\/readfyi\.com\/newsletters\/ai\/issues\/2026-12-19\n\nArticle 1\nhttps:\/\/example\.com\/1\n\nArticle 2\n/,
     );
-    expect(email.plainTextContent).toContain(
-      'Article 10\nhttps://example.com/10\n\nHalil from FYI\n\n--\nYou receive this because you subscribed to FYI: AI.\nUnsubscribe or manage your subscriptions: https://readfyi.com/manage-subscriptions?token=uuid-1\n',
+    expect(email.plainTextContent).toMatch(
+      /Article 10\nhttps:\/\/example\.com\/10\n\nHalil from FYI\n\n--\nPS: How would you rate this issue [^\n]+\nYou receive this because you subscribed to FYI: AI\.\nUnsubscribe or manage your subscriptions: https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1\n$/,
     );
+  });
+
+  it("links to each newsletter's own signup page and issue, with UTM parameters", async () => {
+    await sendOn('2026-12-19T11:00:00Z');
+
+    const newsletters = ['ai', 'founder', 'marketer', 'marketer'];
+    sentEmails().forEach(({ htmlBody }, i) => {
+      const id = newsletters[i];
+      const utm = `utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=${id}-2026-12-19&amp;utm_content=`;
+      expect(htmlBody).toContain(
+        `<a href="https://readfyi.com/newsletters/${id}?${utm}header-subscribe" style="color:#666">Subscribe</a>`,
+      );
+      expect(htmlBody).toContain(
+        `<a href="https://readfyi.com/newsletters/${id}/issues/2026-12-19?${utm}header-view-online" style="color:#666">View online</a>`,
+      );
+    });
   });
 
   it('renders once per newsletter, so every recipient gets the same issue', async () => {
@@ -196,8 +221,8 @@ describe('NewsletterSenderService', () => {
     const [first, second] = sentEmails().filter(
       (e) => e.fromName === 'FYI: Marketer',
     );
-    expect(first.htmlBody.split('<p style')[0]).toBe(
-      second.htmlBody.split('<p style')[0],
+    expect(first.htmlBody.split('<p>PS:')[0]).toBe(
+      second.htmlBody.split('<p>PS:')[0],
     );
     expect(findForDay).toHaveBeenCalledTimes(3);
   });
@@ -269,6 +294,34 @@ describe('NewsletterSenderService', () => {
       ['issue-founder'],
       ['issue-marketer'],
     ]);
+  });
+
+  it('marks the issue as sent right after the first successful email', async () => {
+    const calls: string[] = [];
+    send.mockImplementation(({ fromName, to }: SendEmailParams) => {
+      calls.push(`${fromName} ${to[0].email}`);
+      return Promise.resolve({ messageId: 'id' });
+    });
+    markSent.mockImplementation((uuid: string) => {
+      calls.push(uuid);
+      return Promise.resolve();
+    });
+    await service.sendNewsletters();
+
+    expect(calls.slice(-3)).toEqual([
+      'FYI: Marketer one@example.com',
+      'issue-marketer',
+      'FYI: Marketer two@example.com',
+    ]);
+  });
+
+  it('tries again after the last email when marking the issue as sent failed', async () => {
+    markSent.mockRejectedValueOnce(new Error('db down'));
+    await service.sendNewsletters();
+
+    expect(
+      markSent.mock.calls.filter(([uuid]: [string]) => uuid === 'issue-ai'),
+    ).toHaveLength(2);
   });
 
   it('marks the issue as sent when an account-level error stops the run midway', async () => {

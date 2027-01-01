@@ -1,8 +1,17 @@
 TODOs:
-- One daily reminder for email confirmation
+<!-- - One daily reminder for email confirmation -->
 - AWS SES persist messages indefinitely
+- Asking people to drag to primary, add to contacts etc.
+- Limit each source to one article per issue
+- Never have duplicate stories (both in the content as well as the title)
+- 
 
 
+3. Drop thin and irrelevant articles
+
+- Little to summarize: 70 of 130 are marked "1 min", often because the feed seems to provide only a teaser. Some summaries even admit that details are missing.
+- Not really articles: "Week", "Year" and "Audience segment country code" look like glossary pages.
+- Too niche: a Polish privacy fine, or junk food ad rules in the UAE.
 
 
 

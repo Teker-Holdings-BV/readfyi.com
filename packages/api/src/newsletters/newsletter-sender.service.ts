@@ -16,6 +16,7 @@ import { EmailService, SendEmailParams } from 'src/email/email.service';
 import { PIPELINE_TIME_ZONE, SEND_CRON } from 'src/common/schedule';
 import {
   issueDateFor,
+  issuePreviewText,
   renderIssueHtml,
   renderIssuePlainText,
 } from 'src/issues/issue-content';
@@ -23,6 +24,7 @@ import { IssuesEntity } from 'src/issues/issues.entity';
 import { IssuesService } from 'src/issues/issues.service';
 import { PreparePipelineService } from 'src/pipeline/prepare-pipeline.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { buildIssueEmailHeader } from './issue-email-header';
 
 /**
  * When the newsletter is sent, in NEWSLETTER_TIME_ZONE. This is the Send job;
@@ -189,10 +191,16 @@ export class NewsletterSenderService {
     }
 
     // Rendered once per newsletter, so every recipient gets the same issue.
+    const header = buildIssueEmailHeader(
+      newsletter,
+      issueDate,
+      issuePreviewText(issue.markdown),
+      wwwHost,
+    );
     const rendered: RenderedIssue = {
       title: issue.title,
-      html: renderIssueHtml(issue.markdown),
-      text: renderIssuePlainText(issue.markdown),
+      html: header.html + renderIssueHtml(issue.markdown),
+      text: header.text + renderIssuePlainText(issue.markdown),
     };
 
     this.logger.log(
@@ -200,6 +208,8 @@ export class NewsletterSenderService {
     );
 
     const delayMs = 1000 / sendRatePerSecond(this.config);
+
+    let marked = false;
 
     for (const recipient of recipients) {
       const startedAt = Date.now();
@@ -220,24 +230,38 @@ export class NewsletterSenderService {
           break;
         }
       }
+      // Right after the first email, because this is what publishes the web
+      // page that "View online" links to.
+      if (summary.sent === 1 && !marked) {
+        marked = await this.markSent(issue, newsletter);
+      }
       // Stay below the SES max send rate (14/s on this account).
       await sleep(Math.max(0, delayMs - (Date.now() - startedAt)));
     }
 
-    if (summary.sent > 0) {
-      try {
-        await this.issuesService.markSent(issue.uuid);
-      } catch (error) {
-        this.logger.error(
-          `Sent "${newsletter}" ${issueDate} but could not mark the issue as sent: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
+    // Try again if that failed: an unmarked issue would be sent twice.
+    if (summary.sent > 0 && !marked) await this.markSent(issue, newsletter);
 
     this.logger.log(
       `Finished "${newsletter}" newsletter: ${summary.sent} sent, ${summary.failed} failed${summary.stopped ? ', run stopped' : ''}.`,
     );
     return summary;
+  }
+
+  /** Returns whether it worked; a failure is logged and never stops the run. */
+  private async markSent(
+    issue: IssuesEntity,
+    newsletter: NewsletterEnum,
+  ): Promise<boolean> {
+    try {
+      await this.issuesService.markSent(issue.uuid);
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Sent "${newsletter}" ${issue.issueDate} but could not mark the issue as sent: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
   }
 
   private buildEmail(

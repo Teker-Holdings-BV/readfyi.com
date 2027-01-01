@@ -99,14 +99,14 @@ flowchart TD
         NF["Any newsletter with subscribers but no issue?<br/>run Prepare ONCE for this Send run, drafting only the missing issues<br/>(waits for a Prepare run that is already in progress), then load them again"]
         N3{"Issue found and not sent yet?"}
         N4["Log and skip this newsletter"]
-        N5["Render markdown → plain text + HTML<br/>(raw HTML escaped)<br/>+ per-recipient unsubscribe footer"]
+        N5["Render markdown → plain text + HTML<br/>(raw HTML escaped)<br/>+ header links: Subscribe | View online<br/>+ per-recipient unsubscribe footer"]
         N6["Send via SES, about 14 per second<br/>subject = issue title<br/>one-click unsubscribe headers"]
-        N7[("UPDATE issues SET sentAt = now()<br/>after at least one email was sent")]
+        N7[("UPDATE issues SET sentAt = now()<br/>right after the first successful email")]
         SUBS(["Subscribers' inboxes"])
         N0 --> N1 --> N2 --> NF --> N3
         N3 -- no --> N4
         N3 -- yes --> N5 --> N6 --> SUBS
-        N6 --> N7
+        N6 -- "first email sent" --> N7
     end
 
     API["API · public, sent issues only<br/>GET /newsletters/:newsletter/issues (newest first)<br/>GET /newsletters/:newsletter/issues/:date (with previous and next)<br/>(drafts and missing issues → 404)"]
@@ -153,7 +153,7 @@ If an issue can never be drafted (e.g. nothing was scored), each restart after 0
 - **Claude writes the subject and summaries:** one `claude-haiku-5-5` request per newsletter needs `ANTHROPIC_API_KEY` (next to `JEV_API_KEY`). The code, not Claude, chooses the 3 subject articles and assembles the exact subject; it validates Claude's output (indices, counts, no emoji, no ALL CAPS or `!`). The whole subject must be 60-75 characters: a subject outside that range is retried once, and kept with a warning if the retry misses too. Summaries outside 350-500 characters are accepted with a warning. A failed request is retried once; after that (or without a key) the issue is drafted anyway with the date title and linked titles without summaries, and the Draft summary shows `writer: fallback`. Summaries are fully escaped in markdown, so they cannot inject links or HTML.
 - **The issue day is the UTC calendar day.** Draft (09:00) and Send (11:00) run on the same UTC day. The subject (title) has no date; the `issueDate` column and the public URL carry the day. Only the fallback title (e.g. `Saturday, December 19, 2026`) is a date, computed in UTC so it matches the URL.
 - **Editorial changes:** edit `issues.markdown` between 09:00 and 11:00 UTC and Send emails your version. Re-running the 09:00 Prepare (or `npm run pipeline:draft`) overwrites an unsent issue, including manual edits. The catch-up and the Send fallback only draft missing issues, so they never overwrite an edit. A sent issue is never touched.
-- **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` after sending at least one email.
+- **Re-running Send never double-sends:** Send skips an issue whose `sentAt` is set, and sets `sentAt` right after the first successful email. That also publishes the issue's web page, so the email's "View online" link works within seconds. If the API crashes midway, the remaining subscribers miss that issue, because a second Send skips it.
 - **Adding a newsletter:** add it to `NewsletterEnum` and add its avatar to `NEWSLETTER_AVATARS`. No migration is needed. Existing articles have no score row for the new newsletter, so the next Prepare run scores them.
 - **No repeats, without tracking:** Draft only considers articles scraped in the last 24h, i.e. by the latest Prepare run. Each URL is scraped once, so every article is eligible for exactly one issue. Issues store markdown only (no article references), so they outlive the 30-day article cleanup. Articles published between 09:00 and 11:00 UTC are first scraped the next morning, so they still get their one chance.
 - **No random fallback:** if scoring fails, Draft uses only what was already scored. A newsletter with nothing scored gets no issue (an error is logged). Send then runs Prepare once to try again, and skips that newsletter if there is still no issue.
