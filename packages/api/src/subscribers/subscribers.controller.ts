@@ -2,17 +2,9 @@ import { Body, Controller, Logger, Param, Post } from '@nestjs/common';
 import { SubscriberProps } from '@readfyi/shared';
 import { SubscribersService } from 'src/subscribers/subscribers.service';
 
-import * as fs from 'fs';
-import * as path from 'path';
 import { ConfigService } from '@nestjs/config';
 import { EmailService } from 'src/email/email.service';
-
-const templatePath = path.join(
-  __dirname,
-  '../assets/email-templates/confirm-signup.html',
-);
-
-const emailTemplate = fs.readFileSync(templatePath, 'utf-8');
+import { buildConfirmSignupEmail } from './confirmation-emails';
 
 @Controller('subscribers')
 export class SubscribersController {
@@ -52,18 +44,7 @@ export class SubscribersController {
     this.logger.log(`Sending verification email for subscriber to: ${email}.`);
 
     const wwwHost = this.configService.get<string>('WWW_HOST');
-    const confirmSignupLink = `${wwwHost}/subscribers/verify?token=${subscriber.uuid}`;
-    const manageSubscriptionsLink = `${wwwHost}/manage-subscriptions?token=${subscriber.uuid}`;
-
-    const htmlBody = emailTemplate
-      .replace(/{{confirmSignupLink}}/g, confirmSignupLink)
-      .replace(/{{manageSubscriptionsLink}}/g, manageSubscriptionsLink);
-
-    await this.emailService.send({
-      to: [{ email: subscriber.email, name: '' }],
-      subject: 'Confirm your FYI subscription (5 seconds)',
-      htmlBody,
-    });
+    await this.emailService.send(buildConfirmSignupEmail(subscriber, wwwHost));
 
     /// TODO send verification email
   }
