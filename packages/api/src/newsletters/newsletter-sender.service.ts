@@ -283,8 +283,9 @@ export class NewsletterSenderService {
       htmlBody: [
         rendered.html,
         `<p>PS: How would you rate this issue from 1 to 10? Just reply to this email with a number.</p>`,
-        `<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: ${label}. `,
-        `<a href="${manageLink}" style="color:#666">Unsubscribe or manage your subscriptions</a>.</p>`,
+        `<p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: ${label}.</p>`,
+        `<p style="font-size:12px;color:#666"><a href="${manageLink}" style="color:#666">Manage your subscriptions</a> | `,
+        `<a href="${manageLink}" style="color:#666">Unsubscribe</a></p>`,
       ].join(''),
       plainTextContent: [
         rendered.text,
@@ -292,7 +293,8 @@ export class NewsletterSenderService {
         '--',
         `PS: How would you rate this issue from 1 to 10? Just reply to this email with a number.`,
         `You receive this because you subscribed to FYI: ${label}.`,
-        `Unsubscribe or manage your subscriptions: ${manageLink}`,
+        '',
+        `Manage your subscriptions or unsubscribe: ${manageLink}`,
         '',
       ].join('\n'),
       headers: {
