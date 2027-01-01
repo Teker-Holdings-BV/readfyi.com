@@ -1,18 +1,27 @@
 # Daily flow: prepare → send
 
-There are two daily jobs, both `@nestjs/schedule` crons in `packages/api` running in UTC (the code only deals with UTC). The schedule is in `src/common/schedule.ts`.
+There are three daily jobs, all `@nestjs/schedule` crons in `packages/api` running in UTC (the code only deals with UTC). The schedule is in `src/common/schedule.ts`.
 
 | Job | When | Service | What it does |
 |---|---|---|---|
+| **Verification reminder** | 08:00 UTC | `VerificationReminderService.sendReminders` | Emails people who signed up 24-48 hours before 08:00 UTC and have not confirmed yet |
 | **Prepare** | 09:00 UTC | `PreparePipelineService.prepare` | Runs four sub-pipelines in order: **Scrape → Cleanup → Score → Draft** |
 | **Send** | 11:00 UTC | `NewsletterSenderService.sendNewsletters` | Emails today's drafted issue for each newsletter |
 
 The gap between Prepare and Send is reserved for editorial changes before the issue goes out.
 
-You can run each job or sub-pipeline by hand from `packages/api`: `npm run pipeline:prepare | pipeline:scrape | pipeline:cleanup | pipeline:score [-- --limit N] | pipeline:draft | pipeline:send [-- --dry-run]`. `pipeline:send -- --dry-run` prints today's drafted issues without sending anything. Without `--dry-run`, `pipeline:send` emails real subscribers.
+You can run Prepare, each of its sub-pipelines and Send by hand from `packages/api`: `npm run pipeline:prepare | pipeline:scrape | pipeline:cleanup | pipeline:score [-- --limit N] | pipeline:draft | pipeline:send [-- --dry-run]`. `pipeline:send -- --dry-run` prints today's drafted issues without sending anything. Without `--dry-run`, `pipeline:send` emails real subscribers. The verification reminder has no manual command.
 
 ```mermaid
 flowchart TD
+    subgraph REMINDER["08:00 UTC Verification reminder job · VerificationReminderService.sendReminders"]
+        VR1["Load the recipients: not confirmed,<br/>signed up 24-48h before 08:00 UTC,<br/>at least one active newsletter"]
+        VR2["Send one email each via SES, about 14 per second<br/>a failed send is logged, not retried"]
+        VR3["Stop the run"]
+        VR1 --> VR2
+        VR2 -- "account-level SES error" --> VR3
+    end
+
     subgraph PREPARE["09:00 UTC Prepare job · PreparePipelineService.prepare"]
         direction TB
 
@@ -122,7 +131,7 @@ Every sent issue is a web page, rendered by a Cloudflare Worker from the public 
 
 ## Recovering from a crash or restart
 
-The crons live in memory: if the API is down or restarting at 09:00 or 11:00 UTC, that run is missed. Two things make up for a missed Prepare. Nothing makes up for a missed Send automatically:
+The crons live in memory: if the API is down or restarting at 08:00, 09:00 or 11:00 UTC, that run is missed. A missed reminder run is skipped for good: those people get no reminder, because the next day's window starts where the missed one ended. Two things make up for a missed Prepare. Nothing makes up for a missed Send automatically:
 
 - **Startup catch-up** (`PipelineCatchUpService`, decision in `src/pipeline/catch-up.ts`). When the API starts, it runs in the background and never delays or fails startup:
   - before 09:00 UTC: nothing.
@@ -137,6 +146,7 @@ If an issue can never be drafted (e.g. nothing was scored), each restart after 0
 
 ## Notes
 
+- **Verification reminder:** the window is fixed to 08:00 UTC, whatever time the run actually happens: signups from 48 to 24 hours before it. Nothing is saved about sent reminders, so two API instances would each send one. People who removed all their newsletters are skipped.
 - **Four independent sub-pipelines:** Prepare runs Scrape, Cleanup, Score and Draft in sequence, and each starts when the previous one finishes. If a step throws, the error is logged and the next step still runs. For example, Score can still score yesterday's leftovers when Scrape failed, and Draft still drafts from whatever is already scored. A 09:00 run that starts while a Prepare run is still in progress is skipped; the catch-up and the Send fallback wait for the run in progress instead of starting a second one.
 - **clickAppeal picks the subject articles, not the ranking:** the 3 articles with the highest clickAppeal among an issue's 10 form the subject line (ranking ignores it). Rows scored before it was added have NULL (counted lowest) and are not rescored.
 - **Subject emojis are off** since 2026-12-24, while open rates are investigated. The code is commented out and marked `EMOJI OFF` in `src/issues/issue-writer.ts`.
