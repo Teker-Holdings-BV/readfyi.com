@@ -7,6 +7,11 @@ import {
   isProdLike,
   NewsletterEnum,
 } from '@readfyi/shared';
+import {
+  ACCOUNT_LEVEL_ERRORS,
+  sendRatePerSecond,
+  sleep,
+} from 'src/email/bulk-send';
 import { EmailService, SendEmailParams } from 'src/email/email.service';
 import { PIPELINE_TIME_ZONE, SEND_CRON } from 'src/common/schedule';
 import {
@@ -25,12 +30,6 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
  */
 export const NEWSLETTER_CRON = SEND_CRON;
 export const NEWSLETTER_TIME_ZONE = PIPELINE_TIME_ZONE;
-
-/** SES errors that affect every send: stop the run instead of retrying. */
-const ACCOUNT_LEVEL_ERRORS = new Set([
-  'AccountSuspendedException',
-  'SendingPausedException',
-]);
 
 export interface NewsletterRunSummary {
   newsletter: NewsletterEnum;
@@ -56,8 +55,6 @@ interface SendEntry {
   recipients: { subscriberUuid: string; email: string }[];
   issue: IssuesEntity | null;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 @Injectable()
 export class NewsletterSenderService {
@@ -202,7 +199,7 @@ export class NewsletterSenderService {
       `Sending "${newsletter}" newsletter to ${recipients.length} subscribers.`,
     );
 
-    const delayMs = 1000 / this.sendRatePerSecond();
+    const delayMs = 1000 / sendRatePerSecond(this.config);
 
     for (const recipient of recipients) {
       const startedAt = Date.now();
@@ -279,10 +276,5 @@ export class NewsletterSenderService {
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       },
     };
-  }
-
-  private sendRatePerSecond(): number {
-    const rate = Number(this.config.get<string>('NEWSLETTER_SEND_RATE'));
-    return Number.isFinite(rate) && rate > 0 ? rate : 14;
   }
 }
