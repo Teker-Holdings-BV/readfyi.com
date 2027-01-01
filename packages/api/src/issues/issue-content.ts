@@ -195,10 +195,12 @@ const firstLinkHref = (tokens: Token[] | undefined): string | undefined => {
 };
 
 /**
- * An article block is a paragraph that starts with a bold link: the title,
- * the link URL on the next line and, after the hard break, the summary.
+ * An article block is a paragraph that starts with a bold link (the title),
+ * followed by the summary after a hard break. Undefined for anything else.
  */
-const articleBlockText = (tokens: Token[] | undefined): string | undefined => {
+const parseArticleBlock = (
+  tokens: Token[] | undefined,
+): { title: string; href: string; summary: string } | undefined => {
   const [first, ...rest] = tokens ?? [];
   if (first?.type !== 'strong') return undefined;
   const href = firstLinkHref((first as Tokens.Strong).tokens);
@@ -206,7 +208,28 @@ const articleBlockText = (tokens: Token[] | undefined): string | undefined => {
   const title = inlineText((first as Tokens.Strong).tokens).trim();
   const afterBreak = rest[0]?.type === 'br' ? rest.slice(1) : [];
   const summary = inlineText(afterBreak).trim();
+  return { title, href, summary };
+};
+
+/** An article block as lines: the title, the link URL and the summary. */
+const articleBlockText = (tokens: Token[] | undefined): string | undefined => {
+  const article = parseArticleBlock(tokens);
+  if (!article) return undefined;
+  const { title, href, summary } = article;
   return `${title}\n${href}${summary ? `\n${summary}` : ''}`;
+};
+
+/**
+ * Inbox preview text: the first article's summary, or its title when it has no
+ * summary. Undefined when the markdown has no article block.
+ */
+export const issuePreviewText = (markdown: string): string | undefined => {
+  for (const token of marked.lexer(markdown)) {
+    if (token.type !== 'paragraph') continue;
+    const article = parseArticleBlock((token as Tokens.Paragraph).tokens);
+    if (article) return article.summary || article.title;
+  }
+  return undefined;
 };
 
 /**

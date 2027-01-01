@@ -38,6 +38,30 @@ export class SubscribersService {
     });
   }
 
+  /**
+   * Subscribers who have not confirmed their email and signed up after
+   * `createdAfter`, up to and including `createdUntil`. The join on
+   * subscriptions skips people who removed all newsletters; getMany returns
+   * each person once, however many newsletters they have.
+   */
+  async findUnverifiedCreatedBetween(
+    createdAfter: Date,
+    createdUntil: Date,
+  ): Promise<{ uuid: string; email: string }[]> {
+    const subscribers = await this.subscribersRepository
+      .createQueryBuilder('subscriber')
+      .innerJoin('subscriber.subscriptions', 'subscription')
+      .select(['subscriber.uuid', 'subscriber.email'])
+      .where('subscriber.verifiedAt IS NULL')
+      .andWhere('subscriber.deletedAt IS NULL')
+      .andWhere('subscriber.createdAt > :createdAfter', { createdAfter })
+      .andWhere('subscriber.createdAt <= :createdUntil', { createdUntil })
+      .orderBy('subscriber.createdAt', 'ASC')
+      .getMany();
+
+    return subscribers.map(({ uuid, email }) => ({ uuid, email }));
+  }
+
   async findOneOrCreate(email: string): Promise<SubscriberProps> {
     let subscriber = await this.findOne(email);
 

@@ -6,10 +6,15 @@ import { SubscribersController } from './subscribers.controller';
 import { EmailModule } from 'src/email/email.module';
 import { SubscribersSubscriber } from './subscribers.subscriber';
 import { DataSource } from 'typeorm';
+import { VerificationReminderService } from './verification-reminder.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([SubscribersEntity]), EmailModule],
-  providers: [SubscribersService, SubscribersSubscriber],
+  providers: [
+    SubscribersService,
+    SubscribersSubscriber,
+    VerificationReminderService,
+  ],
   controllers: [SubscribersController],
   exports: [SubscribersService],
 })

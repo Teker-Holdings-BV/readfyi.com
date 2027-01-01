@@ -5,6 +5,7 @@ import {
   formatIssueTitle,
   isIssueDate,
   issueDateFor,
+  issuePreviewText,
   markdownLinkUrl,
   renderIssueHtml,
   readTimeMinutes,
@@ -189,6 +190,25 @@ describe('issue-content', () => {
           ]),
         ),
       ).toBe('Article 1\nhttps://example.com/1\n\nHalil from FYI');
+    });
+
+    it('takes the preview text from the first article', () => {
+      const withSummary = {
+        title: 'A',
+        url: 'https://example.com/1',
+        summary: 'Q&A: 5 < 6.',
+      };
+      const withoutSummary = { title: 'B', url: 'https://example.com/2' };
+
+      expect(
+        issuePreviewText(buildIssueMarkdown([withSummary, withoutSummary])),
+      ).toBe('Q&A: 5 < 6.');
+      expect(
+        issuePreviewText(buildIssueMarkdown([withoutSummary, withSummary])),
+      ).toBe('B');
+      expect(
+        issuePreviewText('1. [Article 1](https://example.com/1)'),
+      ).toBeUndefined();
     });
 
     it('still renders the numbered list of older issues', () => {
