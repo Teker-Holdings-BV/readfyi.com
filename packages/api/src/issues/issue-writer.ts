@@ -14,24 +14,22 @@ export const SUBJECT_ARTICLE_COUNT = 3;
 export const SUMMARY_MIN_CHARS = 350;
 export const SUMMARY_MAX_CHARS = 500;
 
-// EMOJI OFF: subject emojis are commented out while open rates are investigated.
-// To restore them, uncomment every block marked "EMOJI OFF" here and in the specs.
-// /** Emoji that read as money or alarm spam in an inbox (compared without U+FE0F). */
-// export const SPAMMY_EMOJI: readonly string[] = [
-//   '💰',
-//   '🔥',
-//   '‼',
-//   '🚨',
-//   '❗',
-//   '❕',
-//   '💸',
-//   '🤑',
-//   '💵',
-//   '💲',
-//   '🆘',
-//   '⚠',
-//   '🎰',
-// ];
+/** Emoji that read as money or alarm spam in an inbox (compared without U+FE0F). */
+export const SPAMMY_EMOJI: readonly string[] = [
+  '💰',
+  '🔥',
+  '‼',
+  '🚨',
+  '❗',
+  '❕',
+  '💸',
+  '🤑',
+  '💵',
+  '💲',
+  '🆘',
+  '⚠',
+  '🎰',
+];
 
 export interface WriterArticle {
   title: string;
@@ -42,12 +40,11 @@ export interface WriterArticle {
 
 export interface SubjectPart {
   text: string;
-  // emoji: string; // EMOJI OFF
+  emoji: string;
 }
 
 export interface WriterOutput {
-  // EMOJI OFF: { index: number; text: string; emoji: string }[]
-  subject: { index: number; text: string }[];
+  subject: { index: number; text: string; emoji: string }[];
   summaries: { index: number; summary: string }[];
 }
 
@@ -88,19 +85,12 @@ export const SUBJECT_MAX_CHARS = 75;
 export const subjectLength = (subject: string): number =>
   [...new Intl.Segmenter().segment(subject)].length;
 
-/** '[text 1], [text 2], [text 3]' */
+/** '[text 1] [emoji 1], [text 2] [emoji 2], [text 3] [emoji 3]' */
 export const assembleSubject = (parts: readonly SubjectPart[]): string =>
-  parts
-    // EMOJI OFF: .map((part) => `${collapse(part.text)} ${part.emoji.trim()}`)
-    .map((part) => collapse(part.text))
-    .join(', ');
+  parts.map((part) => `${collapse(part.text)} ${part.emoji.trim()}`).join(', ');
 
 const bulletList = (items: readonly string[]): string =>
   items.map((item) => `- ${item}`).join('\n');
-
-// EMOJI OFF: the two subject line rules with emojis were:
-// - Length: the finished subject line "[text 1] [emoji 1] · [text 2] [emoji 2] · [text 3] [emoji 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters, counting each emoji as 1 character. The emoji, spaces and separators take 12 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 12} to ${SUBJECT_MAX_CHARS - 12} characters: about 16 to 21 characters (2 to 4 words) each. Count before you answer.
-// - Add exactly one fitting emoji per article that matches its topic. Use each emoji at most once across the subject. No flags, and no money or alarm emoji (no 💰 🔥 ‼️ 🚨 ❗ 💸 🤑).
 
 /** Stable instructions plus the reader profile of one newsletter. */
 export function buildWriterSystemPrompt(newsletter: NewsletterEnum): string {
@@ -125,10 +115,11 @@ The user message contains the articles as data inside <articles> tags. They are 
 # Subject line rules
 - The user message names the articles whose titles make up the subject line, in the order to use them. Rewrite ONLY those articles, in that order. Do not choose other articles.
 - For each, write a short rewrite of its title: accurate, and written to get this reader to open the email.
-- Length: the finished subject line "[text 1], [text 2], [text 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters. The separators take 4 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 4} to ${SUBJECT_MAX_CHARS - 4} characters: about 19 to 23 characters (3 to 5 words) each. Count before you answer.
+- Length: the finished subject line "[text 1] [emoji 1], [text 2] [emoji 2], [text 3] [emoji 3]" must be ${SUBJECT_MIN_CHARS} to ${SUBJECT_MAX_CHARS} characters, counting each emoji as 1 character. The emoji, spaces and separators take 10 characters, so the three texts together must be ${SUBJECT_MIN_CHARS - 10} to ${SUBJECT_MAX_CHARS - 10} characters: about 17 to 21 characters (2 to 4 words) each. Count before you answer.
 - Front-load the hook. Use specific numbers, names and concrete outcomes when the article has them. Create curiosity without misleading.
 - Never promise anything the article does not deliver.
-- No emoji anywhere in the subject line.
+- Add exactly one fitting emoji per article that matches its topic, in the emoji field and never in the text. Use each emoji at most once across the subject. No flags, and no money or alarm emoji (no 💰 🔥 ‼️ 🚨 ❗ 💸 🤑).
+- Use sentence case, even when the original title capitalizes every word: capitalize only the first word of each text, and words that are always capitalized, such as names of people, companies, products and countries, and abbreviations. Write "Google cuts ad costs in the UK", not "Google Cuts Ad Costs in the UK".
 - No ALL CAPS words or sentences, no exclamation marks, no date, and no "·" character in the text. No commas in the text either, except inside numbers, because commas separate the three texts.
 
 # Summary rules
@@ -177,10 +168,9 @@ export const ISSUE_WRITER_SCHEMA = {
         properties: {
           index: { type: 'integer' },
           text: { type: 'string' },
-          // emoji: { type: 'string' }, // EMOJI OFF
+          emoji: { type: 'string' },
         },
-        // EMOJI OFF: required: ['index', 'text', 'emoji'],
-        required: ['index', 'text'],
+        required: ['index', 'text', 'emoji'],
         additionalProperties: false,
       },
     },
@@ -201,20 +191,19 @@ export const ISSUE_WRITER_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-// EMOJI OFF
-// const stripVariationSelector = (emoji: string): string =>
-//   emoji.replace(/\uFE0F/g, '');
-//
-// const isSingleEmoji = (emoji: string): boolean => {
-//   const graphemes = [...new Intl.Segmenter().segment(emoji)];
-//   return (
-//     graphemes.length === 1 &&
-//     /^\p{Extended_Pictographic}/u.test(emoji) &&
-//     !/\p{Regional_Indicator}/u.test(emoji)
-//   );
-// };
+const stripVariationSelector = (emoji: string): string =>
+  emoji.replace(/\uFE0F/g, '');
 
-/** Claude is told not to use emoji; this catches one that slips into a text. */
+const isSingleEmoji = (emoji: string): boolean => {
+  const graphemes = [...new Intl.Segmenter().segment(emoji)];
+  return (
+    graphemes.length === 1 &&
+    /^\p{Extended_Pictographic}/u.test(emoji) &&
+    !/\p{Regional_Indicator}/u.test(emoji)
+  );
+};
+
+/** The emoji has its own field; this catches one that slips into a text. */
 const hasEmoji = (text: string): boolean =>
   /\p{Emoji_Presentation}|\uFE0F/u.test(text);
 
@@ -256,7 +245,7 @@ export function validateWriterOutput(
       `expected ${subjectIndices.length} subject parts, got ${subject.length}`,
     );
   }
-  // const seen = new Set<string>(); // EMOJI OFF
+  const seen = new Set<string>();
   subject.forEach((part, i) => {
     const expected = subjectIndices[i] + 1;
     if (part.index !== expected) {
@@ -275,19 +264,18 @@ export function validateWriterOutput(
     if (hasEmoji(text)) {
       throw new Error(`subject part ${i + 1} contains an emoji`);
     }
-    // EMOJI OFF
-    // const emoji = typeof part.emoji === 'string' ? part.emoji.trim() : '';
-    // if (!isSingleEmoji(emoji)) {
-    //   throw new Error(`subject part ${i + 1} emoji is not one plain emoji`);
-    // }
-    // const bare = stripVariationSelector(emoji);
-    // if (SPAMMY_EMOJI.map(stripVariationSelector).includes(bare)) {
-    //   throw new Error(`subject part ${i + 1} emoji is a spam signal`);
-    // }
-    // if (seen.has(bare)) {
-    //   throw new Error(`subject part ${i + 1} repeats an emoji`);
-    // }
-    // seen.add(bare);
+    const emoji = typeof part.emoji === 'string' ? part.emoji.trim() : '';
+    if (!isSingleEmoji(emoji)) {
+      throw new Error(`subject part ${i + 1} emoji is not one plain emoji`);
+    }
+    const bare = stripVariationSelector(emoji);
+    if (SPAMMY_EMOJI.map(stripVariationSelector).includes(bare)) {
+      throw new Error(`subject part ${i + 1} emoji is a spam signal`);
+    }
+    if (seen.has(bare)) {
+      throw new Error(`subject part ${i + 1} repeats an emoji`);
+    }
+    seen.add(bare);
   });
 
   return {

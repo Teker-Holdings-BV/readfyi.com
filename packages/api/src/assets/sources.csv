@@ -128,11 +128,11 @@ HubSpot Marketing Blog,https://blog.hubspot.com/marketing/rss.xml,https://blog.h
 Andrew Chen,https://andrewchen.substack.com/feed,https://andrewchen.substack.com,none,irregular,true
 April Dunford,https://aprildunford.substack.com/feed,https://aprildunford.substack.com,none,irregular,true
 Jon Loomer,https://www.jonloomer.com/feed/,https://www.jonloomer.com,none,weekly,true
-Common Thread Collective,https://commonthreadco.com/blogs/coachs-corner.atom,https://commonthreadco.com/blogs/coachs-corner,none,weekly,true
-PPC Land,https://ppc.land/rss/,https://ppc.land,none,daily,true
+Common Thread Collective,https://commonthreadco.com/blogs/coachs-corner.atom,https://commonthreadco.com/blogs/coachs-corner,none,weekly,false
+PPC Land,https://ppc.land/rss/,https://ppc.land,none,daily,false
 Google Ads & Commerce Blog,https://blog.google/products/ads-commerce/rss/,https://blog.google/products/ads-commerce/,none,weekly,true
-Search Engine Journal,https://www.searchenginejournal.com/feed/,https://www.searchenginejournal.com,none,daily,true
-Search Engine Roundtable,https://www.seroundtable.com/index.rdf,https://www.seroundtable.com,none,daily,true
+Search Engine Journal,https://www.searchenginejournal.com/feed/,https://www.searchenginejournal.com,none,daily,false
+Search Engine Roundtable,https://www.seroundtable.com/index.rdf,https://www.seroundtable.com,none,daily,false
 Amanda Natividad,https://amandanat.substack.com/feed,https://amandanat.substack.com,none,weekly,true
 Seth Godin,https://seths.blog/feed/,https://seths.blog,none,daily,true
 Ahrefs Blog,https://ahrefs.com/blog/feed/,https://ahrefs.com/blog,none,weekly,true

@@ -43,23 +43,23 @@ describe('issue-writer', () => {
   });
 
   describe('assembleSubject', () => {
-    it('joins the texts with a comma', () => {
+    it('joins text and emoji with a space, and the parts with a comma', () => {
       expect(
         assembleSubject([
-          { text: ' A  b ' /* EMOJI OFF: emoji: '🧪' */ },
-          { text: 'B' /* EMOJI OFF: emoji: '📈' */ },
-          { text: 'C' /* EMOJI OFF: emoji: '🛠️' */ },
+          { text: ' A  b ', emoji: '🧪' },
+          { text: 'B', emoji: '📈' },
+          { text: 'C', emoji: '🛠️' },
         ]),
-      ).toBe('A b, B, C');
+      ).toBe('A b 🧪, B 📈, C 🛠️');
     });
   });
 
   describe('validateWriterOutput', () => {
     const good = (): WriterOutput => ({
       subject: [
-        { index: 3, text: 'Claude ships agents' /* EMOJI OFF: emoji: '🤖' */ },
-        { index: 1, text: 'Cut meetings by half' /* EMOJI OFF: emoji: '📅' */ },
-        { index: 2, text: 'A better prompt' /* EMOJI OFF: emoji: '✍️' */ },
+        { index: 3, text: 'Claude ships agents', emoji: '🤖' },
+        { index: 1, text: 'Cut meetings by half', emoji: '📅' },
+        { index: 2, text: 'A better prompt', emoji: '✍️' },
       ],
       summaries: [1, 2, 3].map((index) => ({
         index,
@@ -76,7 +76,8 @@ describe('issue-writer', () => {
 
     it('accepts a correct output and returns trimmed summaries in order', () => {
       expect(run(good())).toEqual({
-        title: 'Claude ships agents, Cut meetings by half, A better prompt',
+        title:
+          'Claude ships agents 🤖, Cut meetings by half 📅, A better prompt ✍️',
         summaries: ['Summary 1', 'Summary 2', 'Summary 3'],
       });
     });
@@ -109,16 +110,15 @@ describe('issue-writer', () => {
       ['a newline', { text: 'A\nB' }],
       ['ALL CAPS', { text: 'HUGE NEWS TODAY' }],
       ['an emoji in the text', { text: 'Agents ship 🤖' }],
-      // EMOJI OFF
-      // ['two emoji', { emoji: '🤖📅' }],
-      // ['no emoji', { emoji: 'x' }],
-      // ['a flag', { emoji: '🇳🇱' }],
-      // ['a repeated emoji', { emoji: '📅' }],
-      // ['money', { emoji: '💰' }],
-      // ['fire', { emoji: '🔥' }],
-      // ['double exclamation', { emoji: '‼️' }],
-      // ['alarm', { emoji: '🚨' }],
-      // ['warning', { emoji: '⚠️' }],
+      ['two emoji', { emoji: '🤖📅' }],
+      ['no emoji', { emoji: 'x' }],
+      ['a flag', { emoji: '🇳🇱' }],
+      ['a repeated emoji', { emoji: '📅' }],
+      ['money', { emoji: '💰' }],
+      ['fire', { emoji: '🔥' }],
+      ['double exclamation', { emoji: '‼️' }],
+      ['alarm', { emoji: '🚨' }],
+      ['warning', { emoji: '⚠️' }],
     ])('rejects %s', (_name, patch) => {
       expect(() => run(withPart(patch))).toThrow();
     });
@@ -176,10 +176,16 @@ describe('issue-writer', () => {
     expect(subjectLength('Ab ✍️ · Cd 🤖')).toBe(11);
   });
 
-  it('asks for a subject without emoji', () => {
+  it('asks for one emoji per article in the subject', () => {
     const prompt = buildWriterSystemPrompt(NewsletterEnum.AI);
-    expect(prompt).toContain('No emoji anywhere in the subject line');
-    expect(prompt).not.toContain('[emoji 1]');
+    expect(prompt).toContain('exactly one fitting emoji per article');
+    expect(prompt).toContain('[emoji 1]');
+  });
+
+  it('asks for sentence case in the subject', () => {
+    expect(buildWriterSystemPrompt(NewsletterEnum.AI)).toContain(
+      'Use sentence case, even when the original title capitalizes every word',
+    );
   });
 
   it('asks for a 60-75 character subject', () => {
