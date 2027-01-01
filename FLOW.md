@@ -99,7 +99,7 @@ flowchart TD
         NF["Any newsletter with subscribers but no issue?<br/>run Prepare ONCE for this Send run, drafting only the missing issues<br/>(waits for a Prepare run that is already in progress), then load them again"]
         N3{"Issue found and not sent yet?"}
         N4["Log and skip this newsletter"]
-        N5["Render markdown → plain text + HTML<br/>(raw HTML escaped)<br/>+ header links: Subscribe | View online<br/>+ per-recipient unsubscribe footer"]
+        N5["Render markdown → plain text + HTML<br/>(raw HTML escaped)<br/>+ header links: Subscribe | Advertise | View online<br/>+ per-recipient unsubscribe footer"]
         N6["Send via SES, about 14 per second<br/>subject = issue title<br/>one-click unsubscribe headers"]
         N7[("UPDATE issues SET sentAt = now()<br/>right after the first successful email")]
         SUBS(["Subscribers' inboxes"])

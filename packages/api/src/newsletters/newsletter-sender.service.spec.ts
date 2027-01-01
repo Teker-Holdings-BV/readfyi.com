@@ -186,20 +186,20 @@ describe('NewsletterSenderService', () => {
     const email = sentEmails()[0];
 
     expect(email.htmlBody).toMatch(
-      /^<div style="display:none[^>]*>Article 1(&#847;&zwnj;&nbsp;)+<\/div><p style="text-align:center;color:#666"><a [^>]+>Subscribe<\/a> \| <a [^>]+>View online<\/a><\/p>\n(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p><a href="https:\/\/www\.linkedin\.com\/in\/halil-teker">Halil<\/a> from FYI<\/p>\n<p>PS: How would you rate this issue [^<]+<\/p><p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\.<\/p><p style="font-size:12px;color:#666"><a href="https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1" style="color:#666">Manage your subscriptions<\/a> \| <a href="https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1" style="color:#666">Unsubscribe<\/a><\/p>$/,
+      /^<div style="display:none[^>]*>Article 1(&#847;&zwnj;&nbsp;)+<\/div><p style="text-align:center;color:#666"><a [^>]+>Subscribe<\/a> \| <a [^>]+>Advertise<\/a> \| <a [^>]+>View online<\/a><\/p>\n(<p><strong><a href="[^"]+">[^<]+<\/a><\/strong><\/p>\n){10}<p><a href="https:\/\/www\.linkedin\.com\/in\/halil-teker">Halil<\/a> from FYI<\/p>\n<p>PS: How would you rate this issue [^<]+<\/p><p style="font-size:12px;color:#666">You receive this because you subscribed to FYI: AI\.<\/p><p style="font-size:12px;color:#666"><a href="https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1" style="color:#666">Manage your subscriptions<\/a> \| <a href="https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1" style="color:#666">Unsubscribe<\/a><\/p>$/,
     );
     expect(email.htmlBody).toContain(
       '<p><strong><a href="https://example.com/1">Article 1</a></strong></p>',
     );
     expect(email.plainTextContent).toMatch(
-      /^Subscribe: https:\/\/readfyi\.com\/newsletters\/ai\nView online: https:\/\/readfyi\.com\/newsletters\/ai\/issues\/2026-12-19\n\nArticle 1\nhttps:\/\/example\.com\/1\n\nArticle 2\n/,
+      /^Subscribe: https:\/\/readfyi\.com\/newsletters\/ai\nAdvertise: https:\/\/readfyi\.com\/advertise\nView online: https:\/\/readfyi\.com\/newsletters\/ai\/issues\/2026-12-19\n\nArticle 1\nhttps:\/\/example\.com\/1\n\nArticle 2\n/,
     );
     expect(email.plainTextContent).toMatch(
       /Article 10\nhttps:\/\/example\.com\/10\n\nHalil from FYI\n\n--\nPS: How would you rate this issue [^\n]+\nYou receive this because you subscribed to FYI: AI\.\n\nManage your subscriptions or unsubscribe: https:\/\/readfyi\.com\/manage-subscriptions\?token=uuid-1\n$/,
     );
   });
 
-  it("links to each newsletter's own signup page and issue, with UTM parameters", async () => {
+  it('links to the signup page, /advertise and the issue, with UTM parameters', async () => {
     await sendOn('2026-12-19T11:00:00Z');
 
     const newsletters = ['ai', 'founder', 'marketer', 'marketer'];
@@ -208,6 +208,9 @@ describe('NewsletterSenderService', () => {
       const utm = `utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=${id}-2026-12-19&amp;utm_content=`;
       expect(htmlBody).toContain(
         `<a href="https://readfyi.com/newsletters/${id}?${utm}header-subscribe" style="color:#666">Subscribe</a>`,
+      );
+      expect(htmlBody).toContain(
+        `<a href="https://readfyi.com/advertise?${utm}header-advertise" style="color:#666">Advertise</a>`,
       );
       expect(htmlBody).toContain(
         `<a href="https://readfyi.com/newsletters/${id}/issues/2026-12-19?${utm}header-view-online" style="color:#666">View online</a>`,
